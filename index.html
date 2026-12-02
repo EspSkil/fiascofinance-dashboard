@@ -4302,6 +4302,14 @@
     }
 
   </style>
+<style>
+.ff-sim-result{border:1px solid #ddd;border-radius:12px;padding:18px;margin-top:12px;background:#fafafa;text-align:center;color:#222}
+.ff-sim-heading{font-size:20px;font-weight:700;margin-bottom:6px}.ff-sim-date{font-size:14px;color:#555;margin:8px 0}
+.ff-sim-grid{display:flex;justify-content:center;align-items:stretch;flex-wrap:wrap;gap:12px;margin:14px 0}
+.ff-sim-person{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:145px;flex:0 1 220px;padding:15px 10px;border:1px solid #ddd;border-radius:10px;background:#fff;font-size:13px}
+.ff-sim-person>strong{font-size:18px}.ff-sim-medal{font-size:17px;font-weight:700}.ff-sim-rank-1{border-color:#c9a13b;background:#fffaf0}.ff-sim-rank-2{border-color:#a8adb5}.ff-sim-rank-3{border-color:#b88155}
+@media(max-width:600px){.ff-sim-result{padding:10px}.ff-sim-grid{gap:6px}.ff-sim-person{min-width:90px;flex:1 1 90px;padding:8px 4px;font-size:11px}.ff-sim-person>strong{font-size:14px}.ff-sim-person .avatar-lg{width:48px;height:48px}.ff-sim-medal{font-size:13px}}
+</style>
 </head>
 
 <body class="ff-auth-locked">
@@ -9068,6 +9076,40 @@ function startThemeTrendAnimation(
 }
 
 
+// v3.13: reveal only the currently visible result; equal distances share ranks.
+function renderThemeSimulationResult(box, themeRow, rows, visibleCount) {
+  const points = themeHistoryPoints(themeRow, rows);
+  const point = points[Math.min(visibleCount, points.length)-1];
+  if (!point || !Number.isFinite(point.change)) {
+    box.textContent = "Ingen gyldig fasit på dette tidspunktet.";
+    return;
+  }
+  const ranking = currentParticipants.map(person => {
+    const prediction = themeRow.personResults[person]?.prediction;
+    return {person, prediction, distance: Math.abs(prediction-point.change)};
+  }).filter(r => Number.isFinite(r.prediction) && Number.isFinite(r.distance))
+    .sort((a,b)=>a.distance-b.distance);
+  const epsilon = 1e-10;
+  ranking.forEach((r,i)=>{r.rank=i && Math.abs(r.distance-ranking[i-1].distance)<epsilon ? ranking[i-1].rank : i+1;});
+  const finished = visibleCount >= points.length;
+  const finalSeason = allSeasonData[activeSeasonYear]?.status === "Final";
+  const heading = finished ? (finalSeason ? "🏆 Temapall" : "🏆 Foreløpig temapall") : "⏸ Foreløpig temaleder";
+  const shown = ranking.filter(r=>r.rank <= (finished ? 3 : 1));
+  const medals = ["🥇","🥈","🥉"];
+  box.innerHTML = `<div class="ff-sim-result">
+    <div class="ff-sim-heading">${heading} · ${themeRow.theme}</div>
+    <div class="ff-sim-date">${point.date} · Fasit: <strong>${formatPercent(point.change)}</strong></div>
+    <div class="ff-sim-grid">${shown.map(r=>`<div class="ff-sim-person ff-sim-rank-${r.rank}">
+      ${finished ? `<div class="ff-sim-medal">${medals[r.rank-1]} ${r.rank}. plass</div>` : ""}
+      ${avatarHtml(r.person,"avatar-lg")}
+      <strong>${r.person}</strong>
+      <span>Estimat: ${formatPercent(r.prediction)}</span>
+      <span><strong>${formatNumber(r.distance*100)}</strong> prosentpoeng unna</span>
+    </div>`).join("")}</div>
+    ${finished ? "" : '<div class="ff-sim-date">Trykk Fortsett for å avsløre videre utvikling.</div>'}
+  </div>`;
+}
+
 function renderThemeTrendAnalysis(
   themes
 ) {
@@ -9151,6 +9193,12 @@ function renderThemeTrendAnalysis(
     return;
   }
 
+
+  if (themeTrendSimulationMode && themes.length === 1 &&
+      !themeTrendIsPlaying && themeTrendVisiblePoints > 0) {
+    renderThemeSimulationResult(box, themes[0], analysisRows, themeTrendVisiblePoints);
+    return;
+  }
 
   if (
     themes.length === 1 &&
