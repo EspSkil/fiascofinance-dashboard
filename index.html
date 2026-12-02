@@ -8915,7 +8915,7 @@ function updateThemeTrendPlaybackFrame() {
 
   const points =
     themeHistoryPoints(
-      themeRow
+      themeRow, themeTrendHistoryRows()
     );
 
   const visibleCount =
@@ -8962,6 +8962,43 @@ function updateThemeTrendPlaybackFrame() {
 }
 
 
+// v3.12: automatic turning points, expressed as visible point counts.
+function dramaticThemeStops(points) {
+  const n = points.length;
+  const valid = points.map((p,i)=>({i,v:p.change})).filter(p=>Number.isFinite(p.v));
+  if (valid.length < 3) return [];
+  const range = Math.max(...valid.map(p=>p.v))-Math.min(...valid.map(p=>p.v));
+  if (!(range > 0)) return [];
+  const threshold = range * 0.20;
+  const candidates = [];
+  // Directional-change detector: confirm each extreme only after a meaningful reversal.
+  let high=valid[0], low=valid[0], direction=0;
+  for (const p of valid.slice(1)) {
+    if (direction===0) {
+      if(p.v>high.v) high=p;
+      if(p.v<low.v) low=p;
+      if(p.v-low.v>=threshold) { direction=1; high=p; }
+      else if(high.v-p.v>=threshold) { direction=-1; low=p; }
+    } else if(direction===1) {
+      if(p.v>=high.v) high=p;
+      else if(high.v-p.v>=threshold) { candidates.push({i:high.i, score:high.v-low.v}); direction=-1; low=p; }
+    } else {
+      if(p.v<=low.v) low=p;
+      else if(p.v-low.v>=threshold) { candidates.push({i:low.i, score:high.v-low.v}); direction=1; high=p; }
+    }
+  }
+  // Include interior extremes even when the final reversal has not reached the threshold.
+  for (const best of [valid.reduce((a,b)=>b.v>a.v?b:a),valid.reduce((a,b)=>b.v<a.v?b:a)]) {
+    if(best.i>0 && best.i<n-1) candidates.push({i:best.i,score:range+threshold});
+  }
+  const chosen=[];
+  for(const c of candidates.sort((a,b)=>b.score-a.score||a.i-b.i)) {
+    if(c.i<1||c.i>=n-1||chosen.some(i=>Math.abs(i-c.i)<4)) continue;
+    chosen.push(c.i); if(chosen.length===4) break;
+  }
+  return chosen.sort((a,b)=>a-b).map(i=>i+1);
+}
+
 function startThemeTrendAnimation(
   restart = false
 ) {
@@ -8980,22 +9017,27 @@ function startThemeTrendAnimation(
   }
 
   stopThemeTrendAnimation();
+  const rows = themeTrendHistoryRows();
+  if (!rows || !rows.length) return;
+  const dramatic = themeTrendSimulationMode && document.getElementById("themeTrendDrama")?.checked;
+  const stops = dramatic ? dramaticThemeStops(themeHistoryPoints(themes[0], rows)) : [];
+
 
   if (
     restart ||
     !themeTrendVisiblePoints ||
     themeTrendVisiblePoints >=
-      currentHistoryRows.length
+      rows.length
   ) {
 
     themeTrendVisiblePoints =
       1;
   }
 
-  themeTrendIsPlaying =
-    true;
+  themeTrendIsPlaying = rows.length > 1;
 
   renderThemeTrendChart();
+  if (!themeTrendIsPlaying) return;
 
 
   themeTrendTimer =
@@ -9007,12 +9049,14 @@ function startThemeTrendAnimation(
 
         if (
           themeTrendVisiblePoints >=
-          currentHistoryRows.length
+          rows.length
         ) {
 
           themeTrendVisiblePoints =
-            currentHistoryRows.length;
+            rows.length;
 
+          stopThemeTrendAnimation();
+        } else if (stops.includes(themeTrendVisiblePoints)) {
           stopThemeTrendAnimation();
         }
 
@@ -9456,6 +9500,9 @@ function renderThemeTrendChart() {
   }
 
 
+  const dramaLabel = document.getElementById("themeTrendDramaLabel");
+  if (dramaLabel) dramaLabel.style.display = themeTrendSimulationMode && themes.length === 1 ? "inline-flex" : "none";
+
   const selectionInfo =
     document.getElementById(
       "themeTrendSelectionInfo"
@@ -9805,7 +9852,7 @@ function updateThemeTrendPlaybackButtons() {
             themeTrendVisiblePoints !== null &&
             themeTrendVisiblePoints > 0 &&
             themeTrendVisiblePoints <
-              currentHistoryRows.length
+              themeTrendHistoryRows().length
               ? "▶ Fortsett"
               : "▶ Spill av utvikling"
           );
@@ -10491,6 +10538,9 @@ function showThemeResults(
           <option value="normal" selected>Normal</option>
           <option value="fast">Rask</option>
         </select>
+        <label id="themeTrendDramaLabel" class="small" style="display:none;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="themeTrendDrama"> Dramatisk simulering
+        </label>
 
       </div>
 
@@ -10593,6 +10643,7 @@ function showThemeResults(
       );
     }
 
+    renderTrendFilterButtons();
     renderThemeTrendChart();
   }
 
@@ -10647,6 +10698,13 @@ function showThemeResults(
       };
   }
 
+
+  const drama = document.getElementById("themeTrendDrama");
+  if (drama) drama.onchange = () => {
+    stopThemeTrendAnimation();
+    themeTrendVisiblePoints = 0;
+    renderThemeTrendChart();
+  };
 
   const restart =
     document.getElementById(
