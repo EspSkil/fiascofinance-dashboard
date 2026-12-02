@@ -4309,6 +4309,12 @@
 .ff-sim-person{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:145px;flex:0 1 220px;padding:15px 10px;border:1px solid #ddd;border-radius:10px;background:#fff;font-size:13px}
 .ff-sim-person>strong{font-size:18px}.ff-sim-medal{font-size:17px;font-weight:700}.ff-sim-rank-1{border-color:#c9a13b;background:#fffaf0}.ff-sim-rank-2{border-color:#a8adb5}.ff-sim-rank-3{border-color:#b88155}
 @media(max-width:600px){.ff-sim-result{padding:10px}.ff-sim-grid{gap:6px}.ff-sim-person{min-width:90px;flex:1 1 90px;padding:8px 4px;font-size:11px}.ff-sim-person>strong{font-size:14px}.ff-sim-person .avatar-lg{width:48px;height:48px}.ff-sim-medal{font-size:13px}}
+
+.ff-sim-stop-layout{display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;margin:12px auto;max-width:950px}
+.ff-sim-stop-layout .ff-sim-grid{flex:0 1 240px;margin:0}
+.ff-sim-news{flex:1 1 300px;min-width:0;text-align:left;background:#fff;border:1px solid #ddd;border-radius:10px;padding:16px;line-height:1.5;overflow-wrap:anywhere}
+.ff-sim-news h4{margin:0 0 8px;font-size:17px}.ff-sim-news p{margin:8px 0;font-size:14px}.ff-sim-news small{color:#555}.ff-sim-news a{color:#245e91}
+@media(max-width:600px){.ff-sim-stop-layout{flex-direction:column;align-items:stretch;gap:10px}.ff-sim-stop-layout .ff-sim-grid,.ff-sim-news{flex:0 1 auto}.ff-sim-news{padding:12px}}
 </style>
 </head>
 
@@ -9076,6 +9082,35 @@ function startThemeTrendAnimation(
 }
 
 
+// v3.14: optional news feed; exact theme/date matching prevents future spoilers.
+let ffThemeEvents = [];
+async function loadThemeEvents() {
+  try {
+    const url = new URL(seasonConfig[2026].historyUrl);
+    url.searchParams.set("gid", "3142026");
+    const rows = await loadCsv(url.toString());
+    if (rows.length && !("Theme" in rows[0] && "StopDate" in rows[0])) throw new Error("Ugyldig ThemeEvents CSV");
+    ffThemeEvents = rows;
+  } catch (error) { console.warn("ThemeEvents ikke tilgjengelig", error); }
+}
+function ffEventEscape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function ffEventNews(theme, date) {
+  if (activeSeasonYear !== 2026 || themeTrendPeriod === "month" || !document.getElementById("themeTrendDrama")?.checked) return "";
+  const stop = parseCompetitionDate(date);
+  if (!stop) return "";
+  const matches = ffThemeEvents.filter(r => {
+    const d = parseCompetitionDate(r.StopDate), event = parseCompetitionDate(r.EventDate);
+    return String(r.Theme || "").trim() === theme && d && +d === +stop && event && +event <= +stop && String(r.Description || "").trim();
+  });
+  return matches.map(r => {
+    let source = ffEventEscape(r.Source || "Kilde");
+    try { const url = new URL(r.URL); if (url.protocol === "https:" || url.protocol === "http:") source = `<a href="${ffEventEscape(url.href)}" target="_blank" rel="noopener noreferrer">${source}</a>`; } catch (_) {}
+    return `<article class="ff-sim-news"><h4>📰 Hva skjedde?</h4><strong>${ffEventEscape(r.Headline)}</strong><p>${ffEventEscape(r.Description)}</p><small>${source} · ${ffEventEscape(r.EventDate)}${r.Status === "Kontekst" ? " · Markedskontekst" : ""}</small></article>`;
+  }).join("");
+}
+
 // v3.13: reveal only the currently visible result; equal distances share ranks.
 function renderThemeSimulationResult(box, themeRow, rows, visibleCount) {
   const points = themeHistoryPoints(themeRow, rows);
@@ -9096,16 +9131,17 @@ function renderThemeSimulationResult(box, themeRow, rows, visibleCount) {
   const heading = finished ? (finalSeason ? "🏆 Temapall" : "🏆 Foreløpig temapall") : "⏸ Foreløpig temaleder";
   const shown = ranking.filter(r=>r.rank <= (finished ? 3 : 1));
   const medals = ["🥇","🥈","🥉"];
+  const news = finished ? "" : ffEventNews(themeRow.theme, point.date);
   box.innerHTML = `<div class="ff-sim-result">
     <div class="ff-sim-heading">${heading} · ${themeRow.theme}</div>
     <div class="ff-sim-date">${point.date} · Fasit: <strong>${formatPercent(point.change)}</strong></div>
-    <div class="ff-sim-grid">${shown.map(r=>`<div class="ff-sim-person ff-sim-rank-${r.rank}">
+    ${news ? '<div class="ff-sim-stop-layout">' : ""}<div class="ff-sim-grid">${shown.map(r=>`<div class="ff-sim-person ff-sim-rank-${r.rank}">
       ${finished ? `<div class="ff-sim-medal">${medals[r.rank-1]} ${r.rank}. plass</div>` : ""}
       ${avatarHtml(r.person,"avatar-lg")}
       <strong>${r.person}</strong>
       <span>Estimat: ${formatPercent(r.prediction)}</span>
       <span><strong>${formatNumber(r.distance*100)}</strong> prosentpoeng unna</span>
-    </div>`).join("")}</div>
+    </div>`).join("")}</div>${news ? news + "</div>" : ""}
     ${finished ? "" : '<div class="ff-sim-date">Trykk Fortsett for å avsløre videre utvikling.</div>'}
   </div>`;
 }
@@ -13820,7 +13856,7 @@ async function loadData() {
 
   try {
 
-    await loadAllSeasonData();
+    await Promise.all([loadAllSeasonData(), loadThemeEvents()]);
 
     console.log(
       "Sesonger lastet:",
