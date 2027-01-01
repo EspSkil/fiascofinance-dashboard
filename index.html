@@ -4462,6 +4462,40 @@ body.ff-meeting > :not(#ffMeeting):not(script):not(#ffAccessGate){display:none!i
 #ffMeeting .am-j-factor-context,#ffMeeting .am-j-factor-detail{font-size:clamp(12px,1.05vw,16px);line-height:1.25;margin-top:4px}
 #ffMeeting .am-j-factor-context{color:#536477}
 
+
+#ffMeeting .am-champion-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr);gap:clamp(10px,1.8vw,28px)}
+#ffMeeting .am-champion-main{grid-column:2;grid-row:1;min-width:0}
+#ffMeeting .am-champion-runners{grid-column:3;grid-row:1;min-width:0}
+#ffMeeting .am-champion-main .am-podium>div{box-sizing:border-box;width:100%;min-width:0;max-width:420px}
+#ffMeeting .am-champion-page .am-champion-runner .avatar{width:clamp(40px,4.8vw,65px)!important;height:clamp(40px,4.8vw,65px)!important}
+#ffMeeting .am-champion-runner{min-width:0;padding:clamp(8px,1.1vw,15px)}
+#ffMeeting .am-champion-runner-id>div{min-width:0}
+#ffMeeting .am-champion-runner-id strong{font-size:clamp(16px,1.6vw,24px);overflow-wrap:anywhere}
+#ffMeeting .am-champion-page .am-champion-gap{color:#f3d68a;font-weight:700}
+#ffMeeting .am-j-theme-charts{border-top:1px solid #dbe3eb;margin-top:16px;padding-top:12px;min-width:0}
+#ffMeeting .am-j-theme-charts[hidden]{display:none!important}
+#ffMeeting .am-j-theme-chart-title{font-size:clamp(15px,1.4vw,20px);margin:0 0 5px;color:#243248}
+#ffMeeting .am-j-theme-chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+#ffMeeting .am-j-mini-chart{margin:0;min-width:0;padding:9px 8px 5px;border:1px solid #dbe3eb;border-radius:10px;background:#f8fafc}
+#ffMeeting .am-j-mini-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:3px 6px;font-size:clamp(14px,1.18vw,18px)}
+#ffMeeting .am-j-mini-head span{font-weight:700;color:#243248;white-space:nowrap}
+#ffMeeting .am-j-mini-svg{display:block;width:100%;height:auto;color:#536477;max-height:22vh}
+#ffMeeting .am-j-mini-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:clamp(12px,1.04vw,15px);margin:4px 0 8px;color:#536477;align-items:center}
+#ffMeeting .am-j-mini-legend span{display:inline-flex;gap:5px;align-items:center}
+#ffMeeting .am-j-mini-legend i{display:inline-block;width:20px;border-top:3px solid #536477}
+#ffMeeting .am-j-mini-legend i.am-j-mini-estimate{border-top:2px dashed #7f8793}
+@media(max-width:850px){
+ #ffMeeting .am-champion-grid{grid-template-columns:minmax(0,1fr)}
+ #ffMeeting .am-champion-main{grid-column:1;grid-row:1}
+ #ffMeeting .am-champion-runners{grid-column:1;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ffMeeting .am-champion-main .am-podium>div{max-width:420px}
+}
+@media(max-width:600px){
+ #ffMeeting .am-j-theme-chart-grid{grid-template-columns:1fr}
+ #ffMeeting .am-j-mini-svg{max-height:none}
+ #ffMeeting .am-champion-runner-id{flex-wrap:wrap}
+}
+
 </style>
 </head>
 
@@ -9155,6 +9189,14 @@ function dramaticThemeStops(points, theme) {
     if(best.i>0 && best.i<n-1) candidates.push({i:best.i,score:range+threshold});
   }
   const chosen=[];
+  // v3.23: reserve a dramatic stop for the first-quarter Frontline peak.
+  if(theme==="Frontline"&&activeSeasonYear===2026&&themeTrendPeriod!=="month"){
+    const earlyPeak=points.findIndex(p=>{
+      const d=parseCompetitionDate(p.date);
+      return d&&d.getFullYear()===2026&&d.getMonth()===1&&d.getDate()===27&&Number.isFinite(p.change);
+    });
+    if(earlyPeak>0&&earlyPeak<n-1)chosen.push(earlyPeak);
+  }
   for(const c of candidates.sort((a,b)=>b.score-a.score||a.i-b.i)) {
     if(c.i<(theme==="Oljepris"?4:1)||c.i>=n-1||chosen.some(i=>Math.abs(i-c.i)<4)) continue;
     chosen.push(c.i); if(chosen.length===4) break;
@@ -14365,10 +14407,10 @@ if(page===2){const hidden=new Set();if(amStage===n){const prior=amScores(n-1),la
 if(page===3){
   const r=amScores(n),w=r.filter(x=>x.rank===1),winner=w[0];
   const gap=x=>x.score-winner.score;
-  const runner=x=>`<div class="am-champion-runner"><p>${x.rank===2?"🥈":"🥉"} ${x.rank}. plass</p><div class="am-champion-runner-id">${avatarHtml(x.person,"avatar-lg")}<div><strong>${amEsc(x.person)}</strong><span>${scoreFmt(x.score)}</span></div></div><div class="am-champion-gap">+${amJourneyPoints(gap(x))} poeng bak${winner.score>1e-10?`<br><b>+${formatPercent(gap(x)/winner.score)} høyere avvik enn vinner</b>`:""}</div></div>`;
+  const runner=x=>`<div class="am-champion-runner"><p>${x.rank===2?"🥈":"🥉"} ${x.rank}. plass</p><div class="am-champion-runner-id">${avatarHtml(x.person,"avatar-lg")}<div><strong>${amEsc(x.person)}</strong><span>${scoreFmt(x.score)}</span></div></div><div class="am-champion-gap">+${amJourneyPoints(gap(x))} poeng bak</div></div>`;
   c.innerHTML=`<div class="am-award am-champion-page">${Array.from({length:36},(_,i)=>`<i class="am-confetti" style="left:${(i*37)%100}%;animation-delay:${-(i%13)/4}s"></i>`).join("")}
   <p>FIASCO FINANCE CHAMPIONSHIP 2026</p><h2>🏆 CHAMPION 2026</h2>
-  <div class="am-champion-grid"><div class="am-champion-runners">${r.filter(x=>x.rank>1&&x.rank<=3).map(runner).join("")}</div><div class="am-champion-main"><div class="am-podium">${w.map(x=>`<div>${avatarHtml(x.person,"avatar-lg")}<h2>${amEsc(x.person)}</h2><p>${scoreFmt(x.score)}</p></div>`).join("")}</div><button id="amAudioQuiet" onclick="amToggleQuiet()">Demp musikk</button> <button id="amAudioToggle" onclick="amToggleAudio()">Stopp musikk</button><p id="amAudioStatus">Buy the dip (summer mix)</p></div></div></div>`;amAudioLabels();return;
+  <div class="am-champion-grid"><div class="am-champion-main"><div class="am-podium">${w.map(x=>`<div>${avatarHtml(x.person,"avatar-lg")}<h2>${amEsc(x.person)}</h2><p>${scoreFmt(x.score)}</p></div>`).join("")}</div><button id="amAudioQuiet" onclick="amToggleQuiet()">Demp musikk</button> <button id="amAudioToggle" onclick="amToggleAudio()">Stopp musikk</button><p id="amAudioStatus">Buy the dip (summer mix)</p></div><div class="am-champion-runners">${r.filter(x=>x.rank>1&&x.rank<=3).map(runner).join("")}</div></div></div>`;amAudioLabels();return;
 }
 if(page===4||page===5){const r=amRank(amThemes.flatMap(t=>currentParticipants.map(person=>({person,theme:t.theme,p:t.personResults[person].prediction,a:t.actualChange,d:t.personResults[person].absoluteDistance}))),"d",page===5);amAward(c,page===4?"🎯 Årets fulltreffer":"💥 Årets Fiasco",r.filter(x=>x.rank===1),x=>`${amEsc(x.theme)} · Estimat ${formatPercent(x.p)} · Fasit ${formatPercent(x.a)}<br>${formatNumber(x.d*100)} prosentpoeng unna`);return;}
 if(page===6||page===7){const r=amRank(currentParticipants.map(person=>({person,avg:amThemes.reduce((a,t)=>a+amPrediction(t,person),0)/n})),"avg",page===6);amAward(c,page===6?"🐂 Årets Bull":"🐻 Årets Bear",r.filter(x=>x.rank===1),x=>`Gjennomsnittlig estimat: ${formatPercent(x.avg)}`);return;}
@@ -14523,7 +14565,7 @@ function amJourneyPage(c,index){
     ${amJourneyMetric("Start",amJourneyRank(s.start))}${Array.from({length:4},()=>`<div class="am-j-metric am-j-secret" aria-hidden="true"><span>&nbsp;</span><strong>&nbsp;</strong></div>`).join("")}
     </div></div>
     <div id="amJMedals" class="am-j-medals am-j-secret" aria-hidden="true">&nbsp;</div>
-    <div class="am-j-body"><section class="am-j-chart-card"><div class="am-j-chart-head"><h3>Plassering gjennom året</h3><span id="amJCurrent" class="am-j-current"></span></div><div id="amJGraph"></div><div class="am-j-controls"><button type="button" id="amJPlay" onclick="amJourneyPlay()">▶ Spill av året</button><button type="button" onclick="amJourneyReset()">↺ Start på nytt</button><button type="button" onclick="amJourneyFinish()">Vis hele året</button><label>Tempo <select id="amJSpeed" onchange="amJourneySpeedChange()"><option value="440">Rolig</option><option value="240" selected>Normal</option><option value="110">Rask</option></select></label></div></section>
+    <div class="am-j-body"><section class="am-j-chart-card"><div class="am-j-chart-head"><h3>Plassering gjennom året</h3><span id="amJCurrent" class="am-j-current"></span></div><div id="amJGraph"></div><div class="am-j-controls"><button type="button" id="amJPlay" onclick="amJourneyPlay()">▶ Spill av året</button><button type="button" onclick="amJourneyReset()">↺ Start på nytt</button><button type="button" onclick="amJourneyFinish()">Vis hele året</button><label>Tempo <select id="amJSpeed" onchange="amJourneySpeedChange()"><option value="440">Rolig</option><option value="240" selected>Normal</option><option value="110">Rask</option></select></label></div><div id="amJThemeCharts" class="am-j-theme-charts" hidden></div></section>
     <section class="am-j-aside" id="amJEvent"></section></div>
     <p class="am-j-foot">Start = første registrering i 2026. Uker = kalenderuker med minst én registrering på topp/pall; delte plasseringer teller. Lavere vektet avvik gir bedre plassering.</p>${amJourneyWarning()}`;
   amJourneyPlayback={person,visible:1,playing:false,stops:s.stops.map(m=>m.i),activeStop:null,started:false};
@@ -14654,10 +14696,53 @@ function amJourneyMoveHtml(move){
     ${e.rivals.length?`<p class="am-j-rivals">${up?"Forbedret seg mot":"Tapte terreng mot"}: <b>${e.rivals.map(amEsc).join(", ")}</b></p>`:""}
     ${e.themes.length?`<h4>Største ${up?"positive":"negative"} bidrag</h4>${e.themes.map(amJourneyFactorHtml).join("")}<small>Poeng (p) er vektet avvik. Relativt bidrag = egen forbedring minus gjennomsnittlig forbedring hos konkurrentene nevnt over.</small>`:"<p>Ingen enkelt temabidrag kan forklare endringen isolert.</p>"}`;
 }
+
+// v3.23 – zoom the selected theme curves to the exact turning-point interval.
+// Only observations already revealed at this stop enter these charts.
+function amJourneyThemeChart(move,t){
+  const points=amJourneyData.points.slice(move.from,move.i+1);
+  const series=points.map((p,i)=>({i,date:p.date,rawDate:p.rawDate,v:p.themes[t.name]?.actualChange}));
+  if(series.length<2||!Number.isFinite(series[0].v)||!Number.isFinite(series.at(-1).v))return "";
+  const valid=series.filter(p=>Number.isFinite(p.v));
+  if(valid.length<2)return "";
+  const hasEstimate=Number.isFinite(t.prediction),estimate=t.prediction*100;
+  const vals=valid.map(p=>p.v*100);if(hasEstimate)vals.push(estimate);
+  const low=Math.min(...vals),high=Math.max(...vals),range=high-low;
+  const pad=Math.max(.25,range*.08);
+  const rawStep=(range+2*pad)/3,mag=10**Math.floor(Math.log10(rawStep));
+  const step=([1,2,2.5,5,10].find(k=>k*mag>=rawStep)||10)*mag;
+  const min=Math.floor((low-pad)/step)*step,max=Math.ceil((high+pad)/step)*step;
+  const W=330,H=152,L=43,R=13,T=10,B=28,plotW=W-L-R,plotH=H-T-B;
+  const first=series[0],last=series.at(-1),duration=last.date-first.date;
+  const x=p=>L+plotW*(Number.isFinite(duration)&&duration>0&&p.date?(p.date-first.date)/duration:p.i/(series.length-1));
+  const y=v=>T+plotH*(max-v)/(max-min);
+  const fmt=v=>formatNumber(Math.abs(v)<1e-8?0:v,step<1||step%1!==0?1:0)+"%";
+  const ticks=Array.from({length:Math.round((max-min)/step)+1},(_,i)=>min+i*step);
+  const grids=ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#cbd5e1" stroke-opacity=".75"/><text x="${L-5}" y="${y(v)+4}" text-anchor="end" font-size="11.5" fill="currentColor">${fmt(v)}</text>`).join("");
+  const color=themeColor(t.name);
+  const path=series.map((p,i)=>Number.isFinite(p.v)?`${i===0||!Number.isFinite(series[i-1].v)?"M":"L"}${x(p).toFixed(1)} ${y(p.v*100).toFixed(1)}`:"").join(" ");
+  const marker=p=>`<circle cx="${x(p)}" cy="${y(p.v*100)}" r="3.5" fill="${color}" stroke="white" stroke-width="1"><title>${amEsc(p.rawDate)}: ${formatPercent(p.v,1)}</title></circle>`;
+  const period=amJourneyPeriodMove(t);
+  const day=p=>p.date?p.date.toLocaleDateString("nb-NO",{day:"2-digit",month:"2-digit"}):p.rawDate;
+  const dash=hasEstimate?`<line x1="${L}" x2="${W-R}" y1="${y(estimate)}" y2="${y(estimate)}" stroke="#707b89" stroke-width="2" stroke-dasharray="6 4"><title>Estimat: ${formatPercent(t.prediction,1)}</title></line>`:"";
+  return `<figure class="am-j-mini-chart"><figcaption class="am-j-mini-head"><b>${amThemeIcon({theme:t.name})} ${amEsc(t.name)}</b><span>${period.value}</span></figcaption>
+    <svg class="am-j-mini-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${amEsc(t.name)}: årsstatus fra ${amEsc(first.rawDate)} til ${amEsc(last.rawDate)}">
+      ${grids}${dash}<path d="${path}" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>${marker(first)}${marker(last)}
+      <text x="${L}" y="${H-9}" font-size="12" fill="currentColor">${amEsc(day(first))}</text><text x="${W-R}" y="${H-9}" text-anchor="end" font-size="12" fill="currentColor">${amEsc(day(last))}</text>
+    </svg></figure>`;
+}
+function amJourneyRenderThemeCharts(move){
+  const host=document.getElementById("amJThemeCharts");if(!host)return;
+  const cards=move?.explanation?.themes?.map(t=>amJourneyThemeChart(move,t)).filter(Boolean)||[];
+  host.hidden=!cards.length;
+  host.innerHTML=cards.length?`<h4 class="am-j-theme-chart-title">Temautvikling i perioden</h4><div class="am-j-mini-legend"><span><i></i> Årsstatus (%)</span><span><i class="am-j-mini-estimate"></i> Deltakerens estimat</span></div><div class="am-j-theme-chart-grid">${cards.join("")}</div>`:"";
+}
+
 function amJourneyEvent(){
   const box=document.getElementById("amJEvent"),st=amJourneyPlayback;if(!box||!st?.person)return;
   const s=amJourneyData.stats[st.person],n=amJourneyData.points.length;
-  if(st.activeStop!==null){const move=s.stops.find(m=>m.i===st.activeStop);if(move){box.innerHTML=`<h3>⏸ Vendepunkt</h3>${amJourneyMoveHtml(move)}<p class="am-j-muted">${st.visible>=n?"Årets siste registrering.":"Trykk Fortsett for resten av året."}</p>`;return;}}
+  amJourneyRenderThemeCharts(null);
+  if(st.activeStop!==null){const move=s.stops.find(m=>m.i===st.activeStop);if(move){amJourneyRenderThemeCharts(move);box.innerHTML=`<h3>⏸ Vendepunkt</h3>${amJourneyMoveHtml(move)}<p class="am-j-muted">${st.visible>=n?"Årets siste registrering.":"Trykk Fortsett for resten av året."}</p>`;return;}}
   if(st.visible>=n&&st.started){box.innerHTML=`<h3>Året oppsummert</h3><div class="am-j-turn"><span>Første → siste registrering</span><strong>${amJourneyRank(s.start)} → ${amJourneyRank(s.end)}</strong></div>${s.up?`<p>⬆ Største klatring i en fase: <b>${s.up.delta} plass${s.up.delta===1?"":"er"}</b> · ${amEsc(amJourneyData.points[s.up.from].rawDate)} – ${amEsc(amJourneyData.points[s.up.i].rawDate)}${s.up.explanation.themes.length?`<br><small>Største bidrag: ${s.up.explanation.themes.map(t=>amEsc(t.name)).join(" og ")}</small>`:""}</p>`:"<p>Ingen oppgang i plassering mellom registreringene.</p>"}${s.down?`<p>⬇ Største fall i en fase: <b>${Math.abs(s.down.delta)} plass${s.down.delta===-1?"":"er"}</b> · ${amEsc(amJourneyData.points[s.down.from].rawDate)} – ${amEsc(amJourneyData.points[s.down.i].rawDate)}${s.down.explanation.themes.length?`<br><small>Største bidrag: ${s.down.explanation.themes.map(t=>amEsc(t.name)).join(" og ")}</small>`:""}</p>`:"<p>Ingen fall i plassering mellom registreringene.</p>"}<p class="am-j-muted">Spill av på nytt for å se forklaringen på vendepunktene.</p>`;return;}
   box.innerHTML=`<h3>${st.playing?"🎬 Året spilles av":"🎬 Klar for årsreisen"}</h3><p>${st.playing?"Se hvordan plasseringen endrer seg fra registrering til registrering.":s.stops.length?`Avspillingen stopper ved ${s.stops.length} utvalgt${s.stops.length===1?" vendepunkt":"e vendepunkter"} med store klatringer og fall over tid.`:"Se plasseringen gjennom året. Ingen store plassbytter å stoppe ved."}</p><p class="am-j-muted">Både aksene og målemetoden er faste under hele avspillingen.</p>`;
 }
