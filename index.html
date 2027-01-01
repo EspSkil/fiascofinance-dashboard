@@ -4451,6 +4451,17 @@ body.ff-meeting > :not(#ffMeeting):not(script):not(#ffAccessGate){display:none!i
 #ffMeeting .am-j-factor>strong{align-self:center}
 @media(max-width:750px){#ffMeeting .am-history-results{grid-template-columns:1fr}#ffMeeting .am-champion-grid{grid-template-columns:1fr}#ffMeeting .am-champion-main{grid-row:1}#ffMeeting .am-champion-runners{grid-template-columns:repeat(2,minmax(0,1fr))}#ffMeeting .am-champion-runner-id{flex-wrap:wrap}}
 
+/* v3.22 – compact, readable explanation of a turning-point interval. */
+#ffMeeting .am-j-factor-v22{border-bottom:1px solid #dbe3eb;padding:8px 0;color:#243248;font-size:clamp(14px,1.22vw,18px)}
+#ffMeeting .am-j-impact-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:5px 0}
+#ffMeeting .am-j-impact-grid>div{min-width:0;padding:6px 8px;background:#f1f5f8;border-radius:7px}
+#ffMeeting .am-j-impact-grid span{display:block;font-size:clamp(12px,1.02vw,15px);line-height:1.15;font-weight:600}
+#ffMeeting .am-j-impact-grid strong{display:block;font-size:clamp(18px,1.65vw,26px);line-height:1.15;white-space:nowrap;font-variant-numeric:tabular-nums}
+#ffMeeting .am-j-impact-grid .am-j-impact-up{color:#17613a;background:#e5f5ea}
+#ffMeeting .am-j-impact-grid .am-j-impact-down{color:#a32825;background:#fce9e7}
+#ffMeeting .am-j-factor-context,#ffMeeting .am-j-factor-detail{font-size:clamp(12px,1.05vw,16px);line-height:1.25;margin-top:4px}
+#ffMeeting .am-j-factor-context{color:#536477}
+
 </style>
 </head>
 
@@ -14477,7 +14488,7 @@ function amJourneyExplain(before,after,person,delta) {
     const a=before.themes[name], b=after.themes[name];
     const improvement=p=>a.personResults[p].weightedDistance-b.personResults[p].weightedDistance;
     const advantage=improvement(person)-rivals.reduce((s,p)=>s+improvement(p),0)/rivals.length;
-    return {name,advantage,previous:a.actualChange,actual:b.actualChange,prediction:b.personResults[person].prediction,ownBefore:a.personResults[person].weightedDistance,ownAfter:b.personResults[person].weightedDistance};
+    return {name,type:b.type,advantage,previous:a.actualChange,actual:b.actualChange,prediction:b.personResults[person].prediction,ownBefore:a.personResults[person].weightedDistance,ownAfter:b.personResults[person].weightedDistance};
   }).filter(t=>direction*t.advantage>1e-10).sort((a,b)=>direction*(b.advantage-a.advantage)).slice(0,2);
   return {rivals,themes,relativeSwing:Math.abs(rivals.reduce((sum,p)=>sum+gap(after,p)-gap(before,p),0)/rivals.length)};
 }
@@ -14609,11 +14620,39 @@ function amJourneyDraw(){
   if(label)label.textContent=state.visible===0?"Klar for avspilling":`${p.rawDate} · ${state.person?amJourneyRank(p.people[state.person].rank)+" plass":(state.visible===n?"Sluttstatus":p.ranking.filter(r=>r.rank===1).map(r=>r.person).join(" / ")+" leder")}`;
   amJourneyRevealFacts();
 }
+// v3.22 – distinguish the actual return during the turning-point interval
+// from its two year-to-date levels, and explain the relative score gain.
+function amJourneyPeriodMove(t){
+  const isPrice=String(t.type||"").trim().toLowerCase()==="pris" || /bolig/i.test(t.name);
+  const valid=Number.isFinite(t.previous)&&Number.isFinite(t.actual);
+  if(!valid)return {label:"Utvikling i perioden",value:"–"};
+  // Price returns: (end / start) - 1. A percentage/rate level instead
+  // moves in percentage points; housing records cumulative price returns.
+  const relative=isPrice&&1+t.previous>0;
+  const movement=relative?(1+t.actual)/(1+t.previous)-1:t.actual-t.previous;
+  const rounded=Math.abs(movement)<0.0005?0:movement;
+  const signed=(rounded>0?"+":rounded<0?"−":"")+formatNumber(Math.abs(rounded)*100,1);
+  return {label:relative?(rounded>0?"Oppgang i perioden":rounded<0?"Fall i perioden":"Utvikling i perioden"):"Endring i perioden",
+    value:signed+(relative?" %":" pp")};
+}
+function amJourneyDeviationText(gain){
+  if(Math.abs(gain)<0.00005)return "var uendret";
+  return (gain>0?"sank":"økte")+" med "+amJourneyPoints(Math.abs(gain))+" p";
+}
+function amJourneyFactorHtml(t){
+  const period=amJourneyPeriodMove(t),ownGain=t.ownBefore-t.ownAfter,rivalGain=ownGain-t.advantage;
+  const up=t.advantage>0;
+  return `<div class="am-j-factor-v22"><b>${amThemeIcon({theme:t.name})} ${amEsc(t.name)}</b>
+    <div class="am-j-impact-grid"><div><span>${period.label}</span><strong>${period.value}</strong></div><div class="${up?"am-j-impact-up":"am-j-impact-down"}"><span>${up?"Hentet inn relativt":"Tapte relativt"}</span><strong>${up?"+":"−"}${amJourneyPoints(Math.abs(t.advantage))} p</strong></div></div>
+    <div class="am-j-factor-context">Årsstatus ved periodens start → slutt: ${formatPercent(t.previous,1)} → ${formatPercent(t.actual,1)} · Estimat: ${formatPercent(t.prediction,1)}</div>
+    <div class="am-j-factor-detail">Eget vektet avvik ${amJourneyDeviationText(ownGain)}. Konkurrentenes avvik ${amJourneyDeviationText(rivalGain)} i snitt.</div>
+  </div>`;
+}
 function amJourneyMoveHtml(move){
   const d=amJourneyData,person=amJourneyPlayback.person,prev=d.points[move.from],now=d.points[move.i],e=move.explanation,up=move.delta>0;
   return `<div class="am-j-turn ${up?"am-j-up":"am-j-down"}"><span>${amEsc(prev.rawDate)} – ${amEsc(now.rawDate)}<br>${up?"Klatret":"Falt"} ${Math.abs(move.delta)} plass${Math.abs(move.delta)===1?"":"er"}</span><strong>${amJourneyRank(prev.people[person].rank)} → ${amJourneyRank(now.people[person].rank)}</strong></div>
-    ${e.rivals.length?`<p class="am-j-rivals">Relativt til: <b>${e.rivals.map(amEsc).join(", ")}</b></p>`:""}
-    ${e.themes.length?`<h4>Største ${up?"positive":"negative"} bidrag</h4>${e.themes.map(t=>`<div class="am-j-factor"><div><b>${amThemeIcon({theme:t.name})} ${amEsc(t.name)}</b><span>Årsutvikling siden 1. januar: ${formatPercent(t.previous,1)} → ${formatPercent(t.actual,1)}</span><span>Estimat: ${formatPercent(t.prediction,1)} · Vektet avvik: ${amJourneyPoints(t.ownBefore)} → ${amJourneyPoints(t.ownAfter)} p</span></div><strong>${t.advantage>0?"+":"−"}${amJourneyPoints(Math.abs(t.advantage))} p</strong></div>`).join("")}<small>Tallene til høyre viser hvor mange poeng man vant eller tapte relativt til deltakerne ovenfor, i snitt i perioden. Pluss = hentet inn; minus = tapte terreng.</small>`:"<p>Ingen enkelt temabidrag kan forklare endringen isolert.</p>"}`;
+    ${e.rivals.length?`<p class="am-j-rivals">${up?"Forbedret seg mot":"Tapte terreng mot"}: <b>${e.rivals.map(amEsc).join(", ")}</b></p>`:""}
+    ${e.themes.length?`<h4>Største ${up?"positive":"negative"} bidrag</h4>${e.themes.map(amJourneyFactorHtml).join("")}<small>Poeng (p) er vektet avvik. Relativt bidrag = egen forbedring minus gjennomsnittlig forbedring hos konkurrentene nevnt over.</small>`:"<p>Ingen enkelt temabidrag kan forklare endringen isolert.</p>"}`;
 }
 function amJourneyEvent(){
   const box=document.getElementById("amJEvent"),st=amJourneyPlayback;if(!box||!st?.person)return;
