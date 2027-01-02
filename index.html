@@ -4514,12 +4514,26 @@ body.ff-meeting > :not(#ffMeeting):not(script):not(#ffAccessGate){display:none!i
 #ffMeeting .am-replay-threshold{background:#fff9e8;color:#765914;border:1px solid #ddc67b;border-radius:9px;padding:9px 12px;font-weight:700;font-size:clamp(14px,1.3vw,19px);margin:6px 0 10px}
 #ffMeeting .am-replay-contender{display:flex;gap:12px;align-items:center;border:1px solid #cbd5de;border-radius:12px;margin:9px 0;padding:10px;background:#f7f9fb}
 #ffMeeting .am-replay-contender.is-leading{border:2px solid #cba64e;background:#fff9e8}
-#ffMeeting .am-replay-contender .avatar{width:clamp(40px,6vw,86px)!important;height:clamp(40px,6vw,86px)!important;flex:none;margin:0}
+#ffMeeting .am-replay-contender .avatar{width:clamp(40px,4.6vw,62px)!important;height:clamp(40px,4.6vw,62px)!important;flex:none;margin:0}
 #ffMeeting .am-replay-identity{flex:1;min-width:0}
 #ffMeeting .am-replay-contender b{display:block;font-size:clamp(18px,2vw,29px);line-height:1.2}
 #ffMeeting .am-replay-contender small{display:block;color:#536477;font-size:clamp(13px,1.15vw,17px);margin-top:3px}
 #ffMeeting .am-replay-score{font-size:clamp(15px,1.5vw,22px);font-weight:700;text-align:right;white-space:nowrap}
 #ffMeeting .am-replay-message{margin:14px 0 0;padding:12px;border-radius:10px;background:#eef3f8;color:#243248;font-size:clamp(16px,1.6vw,22px);line-height:1.35}
+#ffMeeting .am-replay-thresholds{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+#ffMeeting .am-replay-key{flex:1 1 190px;border:1px solid currentColor;border-radius:9px;padding:7px 10px;font-size:clamp(12px,1.1vw,16px);line-height:1.35}
+#ffMeeting .am-replay-key span{display:inline-block;width:25px;border-top:2px dashed currentColor;vertical-align:middle;margin-right:7px}
+#ffMeeting .am-replay-key.theme{color:#246a9d;background:#edf5fb}
+#ffMeeting .am-replay-key.total{color:#765914;background:#fff9e8}
+#ffMeeting .am-replay-key small{display:block;margin-top:2px}
+#ffMeeting .am-replay-aside .am-replay-contender{padding:7px 9px;margin:6px 0;gap:9px}
+#ffMeeting .am-replay-aside .am-replay-contender b{font-size:clamp(17px,1.7vw,24px)}
+#ffMeeting .am-replay-aside .am-replay-score{font-size:clamp(13px,1.2vw,18px)}
+#ffMeeting .am-replay-aside .am-replay-theme-heading{margin:12px 0 5px;border-top:1px solid #d6dfe7;padding-top:10px;color:#214d72}
+#ffMeeting .am-replay-contender.am-replay-theme-leader{border:2px solid #679cc1;background:#edf5fb;color:#214d72}
+#ffMeeting .am-replay-aside .am-replay-message{margin:9px 0 0;padding:9px;font-size:clamp(15px,1.3vw,19px)}
+#ffMeeting .am-replay-funfact{margin:10px 0 0;border:1px solid #ddc67b;border-radius:10px;padding:10px 12px;background:#fff9e8;color:#634c1b;font-size:clamp(14px,1.2vw,18px);line-height:1.4}
+#ffMeeting .am-replay-funfact[hidden]{display:none!important}
 #ffMeeting .am-replay-source{font-size:clamp(12px,1.05vw,15px);line-height:1.35;color:#536477;margin-top:12px}
 #ffMeeting .am-replay-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 #ffMeeting .am-replay-controls #amReplayPlay{background:#234b78;color:white;border-color:#234b78;font-weight:700}
@@ -14891,6 +14905,26 @@ function amReplayThreshold(points){
   for(let i=0;i<55;i++){const m=(lo+hi)/2,d=diff(m);if(Math.abs(d)<1e-14)return m;if(d*a>0){lo=m;a=d;}else{hi=m;b=d;}}
   return (lo+hi)/2;
 }
+function amReplayThemeScores(price){
+  const theme=amThemes.find(t=>t.theme==="S&P500"),base=parseNumber(currentStartRow?.["S&P500"]);
+  if(!theme||!Number.isFinite(base)||base<=0)return [];
+  const actual=price/base-1;
+  return amRank(currentParticipants.map(person=>{
+    const prediction=theme.personResults[person]?.prediction;
+    return {person,prediction,distance:Math.abs(actual-prediction)};
+  }),"distance");
+}
+function amReplayThemeThreshold(points){
+  const base=parseNumber(currentStartRow?.["S&P500"]);
+  if(!Number.isFinite(base)||base<=0)return null;
+  const lo=Math.min(...points.map(p=>p.price)),hi=Math.max(...points.map(p=>p.price));
+  const a=amReplayThemeScores(lo)[0],b=amReplayThemeScores(hi)[0];
+  if(!a||!b||a.person===b.person)return null;
+  const threshold=base*(1+(a.prediction+b.prediction)/2);
+  if(threshold<lo||threshold>hi)return null;
+  const tied=amReplayThemeScores(threshold).filter(r=>r.rank===1);
+  return tied.some(r=>r.person===a.person)&&tied.some(r=>r.person===b.person)?threshold:null;
+}
 function amReplayTime(minutes){const local=(minutes+360)%1440;return String(Math.floor(local/60)).padStart(2,"0")+":"+String(local%60).padStart(2,"0");}
 function amReplayPrice(n,decimals=2){return n.toLocaleString("nb-NO",{minimumFractionDigits:decimals,maximumFractionDigits:decimals});}
 function amReplayDaily(n){const d=(n/amReplayPreviousClose-1)*100;return (d>0?"+":d<0?"−":"")+formatNumber(Math.abs(d),2)+" %";}
@@ -14899,37 +14933,54 @@ function amReplayPage(c){
   const final=parseNumber(currentLatestRow?.["S&P500"]);
   if(!Number.isFinite(final)){c.innerHTML="<h2>Drama på nyttårsaften</h2><p>Sluttverdien for S&P500 mangler.</p>";return;}
   const points=amReplaySamples.map(([minute,price,exact])=>({minute,price:price===null?final:price,exact:!!exact}));
-  amReplayState={points,index:0,playing:false,threshold:amReplayThreshold(points)};
+  amReplayState={points,index:0,playing:false,threshold:amReplayThreshold(points),themeThreshold:amReplayThemeThreshold(points)};
   c.innerHTML=`<h2>⏱️ Drama på nyttårsaften</h2><p class="am-sub">31. desember 2026 · S&P 500 · norsk tid</p>
     <div class="am-replay-grid"><section class="am-replay-chart">
       <div class="am-replay-top"><h3>Siste handelsdag</h3><span id="amReplayTime" class="am-replay-time"></span></div>
-      <div id="amReplayMarket" class="am-replay-market"></div><div id="amReplayGraph"></div>
+      <div id="amReplayMarket" class="am-replay-market"></div><div class="am-replay-thresholds" id="amReplayThreshold"></div><div id="amReplayGraph"></div>
       <div class="am-replay-controls"><button type="button" id="amReplayPlay" onclick="amReplayPlay()">▶ Spill av dagen</button><button type="button" onclick="amReplayReset()">↺ Start på nytt</button><button type="button" onclick="amReplayFinish()">Vis sluttresultat</button></div>
-    </section><aside class="am-replay-aside"><h3>Kampen om seieren</h3><div id="amReplayThreshold"></div><div id="amReplayLeaders"></div><div class="am-replay-message" id="amReplayMessage"></div></aside></div>
+      <div id="amReplayFunFact" class="am-replay-funfact" hidden><strong>😄 Fun fact fra nyttårsmiddagen:</strong> Akkurat nå sitter Espen rett overfor Magnus G. Han vet at Magnus G leder S&P 500, og at han selv leder sammenlagt – men kan ikke avsløre noe!</div>
+    </section><aside class="am-replay-aside"><h3>🏆 Sammenlagt</h3><div id="amReplayLeaders"></div><h3 class="am-replay-theme-heading" id="amReplayThemeHeading">Temaleder · S&P 500</h3><div id="amReplayThemeLeaders"></div><div class="am-replay-message" id="amReplayMessage"></div></aside></div>
     <p class="am-replay-source">Rekonstruksjon fra skjermbildet: åpningskurs 7 314,37 og markert kurs kl. 18:50 på 7 221,74. Sluttkurs fra FF2026 (avrundet i regnearket) vises ved ordinær børsslutt kl. 22:00; skjermbildet viste den kl. 22:30. Mellompunkter og skiftetidspunkter er omtrentlige. Alle øvrige temaer er holdt fast på årsresultatet. Deltakernes poeng omregnes ved hvert punkt.</p>`;
-  if(Number.isFinite(amReplayState.threshold))document.getElementById("amReplayThreshold").innerHTML=`<div class="am-replay-threshold">Vippepunkt: ${amReplayPrice(amReplayState.threshold)}<br><small>${amReplayDaily(amReplayState.threshold)} for dagen · lik score</small></div>`;
+  document.getElementById("amReplayThreshold").innerHTML=[
+    {value:amReplayState.themeThreshold,kind:"theme",label:"Temaseier"},
+    {value:amReplayState.threshold,kind:"total",label:"Totalseier"}
+  ].filter(t=>Number.isFinite(t.value)).map(t=>`<div class="am-replay-key ${t.kind}"><span></span><strong>${t.label}: ${amReplayPrice(t.value)}</strong><small>${amReplayDaily(t.value)} for dagen · lik score</small></div>`).join("");
   amReplayDraw();
 }
 function amReplayDraw(){
   const st=amReplayState,host=document.getElementById("amReplayGraph");if(!st||!host)return;
   const pts=st.points,i=st.index,p=pts[i],done=i===pts.length-1,rank=amReplayScores(p.price),leader=rank[0],runner=rank[1];
-  const W=800,H=310,L=65,R=22,T=18,B=35,lo=Math.floor(Math.min(...pts.map(p=>p.price),st.threshold??Infinity)/50)*50,hi=Math.ceil(Math.max(amReplayPreviousClose,...pts.map(p=>p.price))/50)*50;
+  const thresholds=[{value:st.themeThreshold,label:"Temaseier",color:"#246a9d"},{value:st.threshold,label:"Totalseier",color:"#987215"}].filter(t=>Number.isFinite(t.value));
+  const themeRank=amReplayThemeScores(p.price),themeLeaders=themeRank.filter(r=>r.rank===1),themeNames=themeLeaders.map(r=>amEsc(r.person)).join(" og ");
+  const W=800,H=310,L=65,R=22,T=18,B=35,lo=Math.floor(Math.min(...pts.map(p=>p.price),...thresholds.map(t=>t.value))/50)*50,hi=Math.ceil(Math.max(amReplayPreviousClose,...pts.map(p=>p.price),...thresholds.map(t=>t.value))/50)*50;
   const x=m=>L+(W-L-R)*(m-pts[0].minute)/(pts.at(-1).minute-pts[0].minute),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
   const yTicks=[];for(let v=lo;v<=hi;v+=50)yTicks.push(v);
   const grids=yTicks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#d6dfe7"/><text x="${L-9}" y="${y(v)+5}" text-anchor="end" font-size="14" fill="#536477">${amReplayPrice(v,0)}</text>`).join("");
   const ticks=[570,660,780,900,960].map(m=>`<text x="${x(m)}" y="${H-9}" text-anchor="${m===570?"start":m===960?"end":"middle"}" font-size="14" fill="#536477">${amReplayTime(m)}</text>`).join("");
   const coords=pts.slice(0,i+1).map(p=>`${x(p.minute).toFixed(2)},${y(p.price).toFixed(2)}`).join(" ");
-  const threshold=Number.isFinite(st.threshold)?`<line x1="${L}" x2="${W-R}" y1="${y(st.threshold)}" y2="${y(st.threshold)}" stroke="#a87910" stroke-width="2" stroke-dasharray="8 5"/><text x="${W-R-5}" y="${y(st.threshold)-9}" text-anchor="end" fill="#8c6717" font-size="15" font-weight="700">Vippepunkt</text>`:"";
+  const threshold=thresholds.map(t=>`<line x1="${L}" x2="${W-R}" y1="${y(t.value)}" y2="${y(t.value)}" stroke="${t.color}" stroke-width="2" stroke-dasharray="8 5"/><text x="${W-R-5}" y="${y(t.value)-8}" text-anchor="end" fill="${t.color}" stroke="white" stroke-width="4" paint-order="stroke" font-size="15" font-weight="700">${t.label}</text>`).join("");
   host.innerHTML=`<svg class="am-replay-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="S&P500 ved ${amReplayTime(p.minute)}: ${amReplayPrice(p.price)}">
     ${grids}${ticks}${threshold}<polyline points="${coords}" fill="none" stroke="#bb3e36" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><line x1="${x(p.minute)}" x2="${x(p.minute)}" y1="${T}" y2="${H-B}" stroke="#7c8998" stroke-dasharray="4 5"/><circle cx="${x(p.minute)}" cy="${y(p.price)}" r="6" fill="#bb3e36" stroke="white" stroke-width="2"/></svg>`;
   document.getElementById("amReplayTime").textContent=done?"Kl. "+amReplayTime(p.minute)+" · Sluttverdi (FF2026)":(p.exact?"":"ca. ")+amReplayTime(p.minute)+" norsk tid";
   document.getElementById("amReplayMarket").innerHTML=`<strong>${p.exact?"":"ca. "}${amReplayPrice(p.price,p.exact?2:0)}</strong><span>${p.exact?"":"ca. "}${amReplayDaily(p.price)}</span>`;
   document.getElementById("amReplayLeaders").innerHTML=rank.slice(0,2).map(r=>`<div class="am-replay-contender ${r.rank===1?"is-leading":""}">${avatarHtml(r.person,"avatar-lg")}<div class="am-replay-identity"><b>${amEsc(r.person)}</b><small>${r.rank===1?(done?"🏆 Årets vinner":"🥇 Leder"):`+${formatNumber((r.score-leader.score)*100,2)} poeng bak`}</small></div><div class="am-replay-score">${formatNumber(r.score*100,2)} p</div></div>`).join("");
+  document.getElementById("amReplayThemeHeading").textContent=done?"Temavinner · S&P 500":"Temaleder · S&P 500";
+  document.getElementById("amReplayThemeLeaders").innerHTML=themeLeaders.map(r=>`<div class="am-replay-contender am-replay-theme-leader">${avatarHtml(r.person,"avatar-lg")}<div class="am-replay-identity"><b>${amEsc(r.person)}</b><small>Estimat ${formatPercent(r.prediction,1)}</small></div><div class="am-replay-score">${formatNumber(r.distance*100,2)} pp unna</div></div>`).join("")||'<span>Temadata mangler.</span>';
   const gm=runner?`${formatNumber((runner.score-leader.score)*100,2)} poeng`:"";
-  document.getElementById("amReplayMessage").innerHTML=done?`<strong>${amEsc(leader.person)} vinner FF2026!</strong><br>Marginen er bare ${gm}. Kåringen starter straks …`:
-    i===0?`<strong>${amEsc(leader.person)} leder ved åpning.</strong><br>Trykk Spill av dagen.`:
-    p.minute===770?`<strong>Spenning kl. 18:50!</strong><br>${amEsc(leader.person)} leder med ${gm}. Trykk Fortsett for å se avslutningen.`:
-    `<strong>${amEsc(leader.person)} leder${leader.rank===runner?.rank?" sammen med "+amEsc(runner.person):""}.</strong><br>${p.exact?"":"Ca. "}${gm} til neste.`;
+  const prev=i>0?pts[i-1]:null;
+  const prevTheme=prev?amReplayThemeScores(prev.price)[0]?.person:null,prevTotal=prev?amReplayScores(prev.price)[0]?.person:null;
+  const flips=[];
+  if(prev&&themeLeaders.length===1&&prevTheme&&prevTheme!==themeLeaders[0].person)flips.push(`${themeNames} overtar temaledelsen!`);
+  if(prev&&leader.rank!==runner?.rank&&prevTotal&&prevTotal!==leader.person)flips.push(`${amEsc(leader.person)} overtar sammenlagtledelsen!`);
+  const themeStatus=themeNames?`${themeNames} ${done?"vinner":"leder"} S&P 500.`:"";
+  document.getElementById("amReplayMessage").innerHTML=done?`<strong>${amEsc(leader.person)} vinner FF2026!</strong><br>${themeStatus} Marginen er bare ${gm}. Kåringen starter straks …`:
+    i===0?(themeLeaders.length===1&&themeLeaders[0].person===leader.person?`<strong>${amEsc(leader.person)} leder både tema og sammenlagt.</strong><br>Trykk Spill av dagen.`:`<strong>${amEsc(leader.person)} leder sammenlagt.</strong><br>${themeStatus} Trykk Spill av dagen.`):
+    p.minute===770?`<strong>Spenning kl. 18:50!</strong><br>${amEsc(leader.person)} leder sammenlagt med ${gm}. ${themeStatus} Trykk Fortsett.`:
+    flips.length?`<strong>${flips.join(" ")}</strong><br>${amEsc(leader.person)} leder sammenlagt. ${themeStatus}`:
+    `<strong>${amEsc(leader.person)} leder${leader.rank===runner?.rank?" sammen med "+amEsc(runner.person):""} sammenlagt.</strong><br>${p.exact?"":"Ca. "}${gm} til neste. ${themeStatus}`;
+  const funFact=document.getElementById("amReplayFunFact");
+  if(funFact)funFact.hidden=p.minute!==770;
   const btn=document.getElementById("amReplayPlay");
   if(btn)btn.textContent=st.playing?"⏸ Pause":done?"▶ Spill av på nytt":i===0?"▶ Spill av dagen":"▶ Fortsett";
   const next=document.getElementById("amNext");
