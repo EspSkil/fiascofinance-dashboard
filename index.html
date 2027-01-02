@@ -4550,7 +4550,7 @@ body.ff-meeting > :not(#ffMeeting):not(script):not(#ffAccessGate){display:none!i
 #ffMeeting .am-replay-score{font-size:clamp(15px,1.5vw,22px);font-weight:700;text-align:right;white-space:nowrap}
 #ffMeeting .am-replay-message{margin:14px 0 0;padding:12px;border-radius:10px;background:#eef3f8;color:#243248;font-size:clamp(16px,1.6vw,22px);line-height:1.35}
 #ffMeeting .am-replay-thresholds{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
-#ffMeeting .am-replay-key{flex:1 1 190px;border:1px solid currentColor;border-radius:9px;padding:7px 10px;font-size:clamp(12px,1.1vw,16px);line-height:1.35}
+#ffMeeting .am-replay-key{flex:1 1 158px;border:1px solid currentColor;border-radius:9px;padding:7px 10px;font-size:clamp(12px,1.1vw,16px);line-height:1.35}
 #ffMeeting .am-replay-key span{display:inline-block;width:25px;border-top:2px dashed currentColor;vertical-align:middle;margin-right:7px}
 #ffMeeting .am-replay-key.theme{color:#246a9d;background:#edf5fb}
 #ffMeeting .am-replay-key.total{color:#765914;background:#fff9e8}
@@ -14972,6 +14972,20 @@ function amReplayThemeThreshold(points){
   const tied=amReplayThemeScores(threshold).filter(r=>r.rank===1);
   return tied.some(r=>r.person===a.person)&&tied.some(r=>r.person===b.person)?threshold:null;
 }
+// The winner at the penultimate theme registration can have an additional
+// crossover above the range reached on the final trading day.
+function amReplayPriorThemeThreshold(points){
+  const base=parseNumber(currentStartRow?.["S&P500"]),prior=parseNumber(currentHistoryRows.at(-2)?.["S&P500"]);
+  if(!Number.isFinite(base)||base<=0||!Number.isFinite(prior))return null;
+  const high=Math.max(...points.map(p=>p.price)),opening=amReplayThemeScores(high)[0],previous=amReplayThemeScores(prior)[0];
+  if(!opening||!previous||opening.person===previous.person||previous.prediction<=opening.prediction)return null;
+  const value=base*(1+(opening.prediction+previous.prediction)/2);
+  if(value<=high||value>prior)return null;
+  const tied=amReplayThemeScores(value).filter(r=>r.rank===1);
+  const above=amReplayThemeScores(value+0.01)[0]?.person,below=amReplayThemeScores(value-0.01)[0]?.person;
+  if(!tied.some(r=>r.person===previous.person)||!tied.some(r=>r.person===opening.person)||above!==previous.person||below!==opening.person)return null;
+  return {value,sides:{above,below}};
+}
 function amReplaySideWinners(points,scoreFunction){
   const prices=points.map(p=>p.price);
   return {above:scoreFunction(Math.max(...prices))[0]?.person,below:scoreFunction(Math.min(...prices))[0]?.person};
@@ -14995,7 +15009,7 @@ function amReplayPage(c){
   const final=parseNumber(currentLatestRow?.["S&P500"]);
   if(!Number.isFinite(final)){c.innerHTML="<h2>Drama på nyttårsaften</h2><p>Sluttverdien for S&P500 mangler.</p>";return;}
   const points=amReplaySamples.map(([minute,price,exact])=>({minute,price:price===null?final:price,exact:!!exact}));
-  amReplayState={points,index:0,playing:false,threshold:amReplayThreshold(points),themeThreshold:amReplayThemeThreshold(points),totalSides:amReplaySideWinners(points,amReplayScores),themeSides:amReplaySideWinners(points,amReplayThemeScores)};
+  amReplayState={points,index:0,playing:false,threshold:amReplayThreshold(points),themeThreshold:amReplayThemeThreshold(points),priorTheme:amReplayPriorThemeThreshold(points),totalSides:amReplaySideWinners(points,amReplayScores),themeSides:amReplaySideWinners(points,amReplayThemeScores)};
   c.innerHTML=`<h2>⏱️ Drama på nyttårsaften</h2><p class="am-sub">31. desember 2026 · S&P 500 · norsk tid</p>
     <div class="am-replay-grid"><section class="am-replay-chart">
       <div class="am-replay-top"><h3>Siste handelsdag</h3><span id="amReplayTime" class="am-replay-time"></span></div>
@@ -15005,6 +15019,7 @@ function amReplayPage(c){
     </section><aside class="am-replay-aside"><h3>🏆 Sammenlagt</h3><div id="amReplayLeaders"></div><h3 class="am-replay-theme-heading" id="amReplayThemeHeading">Temaleder · S&P 500</h3><div id="amReplayThemeLeaders"></div><div class="am-replay-message" id="amReplayMessage"></div></aside></div>
     <p class="am-replay-source">Rekonstruksjon fra skjermbildet: åpningskurs 7 314,37 og markert kurs kl. 18:50 på 7 221,74. Sluttkurs fra FF2026 (avrundet i regnearket) vises ved ordinær børsslutt kl. 22:00; skjermbildet viste den kl. 22:30. Mellompunkter og skiftetidspunkter er omtrentlige. Alle øvrige temaer er holdt fast på årsresultatet. Deltakernes poeng omregnes ved hvert punkt.</p>`;
   document.getElementById("amReplayThreshold").innerHTML=[
+    ...(amReplayState.priorTheme?[{value:amReplayState.priorTheme.value,kind:"theme",label:"Temaseier · "+amReplayState.priorTheme.sides.above}]:[]),
     {value:amReplayState.themeThreshold,kind:"theme",label:"Temaseier"},
     {value:amReplayState.threshold,kind:"total",label:"Totalseier"}
   ].filter(t=>Number.isFinite(t.value)).map(t=>`<div class="am-replay-key ${t.kind}"><span></span><strong>${t.label}: ${amReplayPrice(t.value)}</strong><small>${amReplayDaily(t.value)} for dagen · lik score</small></div>`).join("");
@@ -15013,17 +15028,22 @@ function amReplayPage(c){
 function amReplayDraw(){
   const st=amReplayState,host=document.getElementById("amReplayGraph");if(!st||!host)return;
   const pts=st.points,i=st.index,p=pts[i],done=i===pts.length-1,rank=amReplayScores(p.price),leader=rank[0],runner=rank[1];
-  const thresholds=[{value:st.themeThreshold,label:"Temaseier",color:"#246a9d",kind:"theme",sides:st.themeSides},{value:st.threshold,label:"Totalseier",color:"#987215",kind:"total",sides:st.totalSides}].filter(t=>Number.isFinite(t.value));
+  const thresholds=[
+    ...(st.priorTheme?[{value:st.priorTheme.value,label:"Temaseier · "+st.priorTheme.sides.above,color:"#246a9d",kind:"prior-theme",sides:st.priorTheme.sides}]:[]),
+    {value:st.themeThreshold,label:"Temaseier",color:"#246a9d",kind:"theme",sides:st.themeSides},
+    {value:st.threshold,label:"Totalseier",color:"#987215",kind:"total",sides:st.totalSides}
+  ].filter(t=>Number.isFinite(t.value));
   const themeRank=amReplayThemeScores(p.price),themeLeaders=themeRank.filter(r=>r.rank===1),themeNames=themeLeaders.map(r=>amEsc(r.person)).join(" og ");
-  const W=800,H=310,L=65,R=49,T=18,B=35,lo=Math.floor(Math.min(...pts.map(p=>p.price),...thresholds.map(t=>t.value))/50)*50,hi=Math.ceil(Math.max(amReplayPreviousClose,...pts.map(p=>p.price),...thresholds.map(t=>t.value))/50)*50;
+  const W=800,H=340,L=65,R=53,T=34,B=35,lo=Math.floor(Math.min(...pts.map(p=>p.price),...thresholds.map(t=>t.value))/50)*50,hi=Math.ceil(Math.max(amReplayPreviousClose,...pts.map(p=>p.price),...thresholds.map(t=>t.value))/50)*50;
   const x=m=>L+(W-L-R)*(m-pts[0].minute)/(pts.at(-1).minute-pts[0].minute),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
   const yTicks=[];for(let v=lo;v<=hi;v+=50)yTicks.push(v);
   const grids=yTicks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#d6dfe7"/><text x="${L-9}" y="${y(v)+5}" text-anchor="end" font-size="14" fill="#536477">${amReplayPrice(v,0)}</text>`).join("");
   const ticks=[570,660,780,900,960].map(m=>`<text x="${x(m)}" y="${H-9}" text-anchor="${m===570?"start":m===960?"end":"middle"}" font-size="14" fill="#536477">${amReplayTime(m)}</text>`).join("");
   const coords=pts.slice(0,i+1).map(p=>`${x(p.minute).toFixed(2)},${y(p.price).toFixed(2)}`).join(" ");
-  const threshold=thresholds.map(t=>`<line x1="${L}" x2="${W-R+25}" y1="${y(t.value)}" y2="${y(t.value)}" stroke="${t.color}" stroke-width="2" stroke-dasharray="8 5"/><text x="${W-R-5}" y="${y(t.value)-8}" text-anchor="end" fill="${t.color}" stroke="white" stroke-width="4" paint-order="stroke" font-size="15" font-weight="700">${t.label}</text>`).join("");
+  const avatarX=t=>W-R+(t.kind==="total"?38:15);
+  const threshold=thresholds.map(t=>`<line x1="${L}" x2="${avatarX(t)}" y1="${y(t.value)}" y2="${y(t.value)}" stroke="${t.color}" stroke-width="2" stroke-dasharray="8 5"/><text x="${W-R-5}" y="${y(t.value)-8}" text-anchor="end" fill="${t.color}" stroke="white" stroke-width="4" paint-order="stroke" font-size="15" font-weight="700">${t.label}</text>`).join("");
   const thresholdAvatars=thresholds.map(t=>{
-    const cx=W-R+25,cy=y(t.value);
+    const cx=avatarX(t),cy=y(t.value);
     return amReplayThresholdAvatar(t.sides.above,cx,cy-14,t.color,t.kind+"-above",t.label+" over linjen: "+t.sides.above)+
       amReplayThresholdAvatar(t.sides.below,cx,cy+14,t.color,t.kind+"-below",t.label+" under linjen: "+t.sides.below);
   }).join("");
@@ -15042,7 +15062,7 @@ function amReplayDraw(){
   if(prev&&leader.rank!==runner?.rank&&prevTotal&&prevTotal!==leader.person)flips.push(`${amEsc(leader.person)} overtar sammenlagtledelsen!`);
   const themeStatus=themeNames?`${themeNames} ${done?"vinner":"leder"} S&P 500.`:"";
   document.getElementById("amReplayMessage").innerHTML=done?`<strong>${amEsc(leader.person)} vinner FF2026!</strong><br>${themeStatus} Marginen er bare ${gm}. Trykk «Kår årets vinner» når dere er klare.`:
-    i===0?(themeLeaders.length===1&&themeLeaders[0].person===leader.person?`<strong>${amEsc(leader.person)} leder både tema og sammenlagt.</strong><br>Trykk Spill av dagen.`:`<strong>${amEsc(leader.person)} leder sammenlagt.</strong><br>${themeStatus} Trykk Spill av dagen.`):
+    i===0?(themeLeaders.length===1&&themeLeaders[0].person===leader.person?`<strong>${amEsc(leader.person)} leder både tema og sammenlagt.</strong><br>${st.priorTheme?amEsc(st.priorTheme.sides.above)+" ledet temaet ved forrige registrering, men ligger nå bak. ":""}Trykk Spill av dagen.`:`<strong>${amEsc(leader.person)} leder sammenlagt.</strong><br>${themeStatus} Trykk Spill av dagen.`):
     p.minute===770?`<strong>Spenning kl. 18:50!</strong><br>${amEsc(leader.person)} leder sammenlagt med ${gm}. ${themeStatus} Trykk Fortsett.`:
     flips.length?`<strong>${flips.join(" ")}</strong><br>${amEsc(leader.person)} leder sammenlagt. ${themeStatus}`:
     `<strong>${amEsc(leader.person)} leder${leader.rank===runner?.rank?" sammen med "+amEsc(runner.person):""} sammenlagt.</strong><br>${p.exact?"":"Ca. "}${gm} til neste. ${themeStatus}`;
