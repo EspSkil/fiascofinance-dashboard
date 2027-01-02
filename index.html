@@ -4496,6 +4496,35 @@ body.ff-meeting > :not(#ffMeeting):not(script):not(#ffAccessGate){display:none!i
  #ffMeeting .am-champion-runner-id{flex-wrap:wrap}
 }
 
+
+
+#ffMeeting .am-final-complete .am-final-col.am-final-winner .avatar{outline:3px solid #cba64e;outline-offset:3px}
+#ffMeeting .am-final-complete .am-final-col>strong:first-child{display:block;min-height:2.6em;line-height:1.25}
+#ffMeeting .am-final-complete .am-final-col small{display:block;font-weight:500;font-size:clamp(11px,1vw,14px);color:#5b6774}
+#ffMeeting .am-final-complete .am-final-info>div{color:#243248;background:#fff9e8;border-color:#d8bb63}
+#ffMeeting .am-replay-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:stretch}
+#ffMeeting .am-replay-chart,#ffMeeting .am-replay-aside{min-width:0;background:#fff;color:#243248;border:1px solid #b4c1ce;border-radius:15px;padding:clamp(12px,1.7vw,22px);box-sizing:border-box}
+#ffMeeting .am-replay-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+#ffMeeting .am-replay-top h3,#ffMeeting .am-replay-aside h3{font-size:clamp(18px,1.8vw,26px);margin:0 0 8px}
+#ffMeeting .am-replay-time{font-size:clamp(14px,1.3vw,19px);font-weight:600;color:#536477}
+#ffMeeting .am-replay-market{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:9px 0;color:#1c2b40;font-variant-numeric:tabular-nums}
+#ffMeeting .am-replay-market strong{font-size:clamp(28px,4vw,54px);line-height:1.05}
+#ffMeeting .am-replay-market span{font-size:clamp(18px,2vw,29px);font-weight:700;color:#a32825}
+#ffMeeting .am-replay-svg{display:block;width:100%;height:auto;max-height:38vh}
+#ffMeeting .am-replay-threshold{background:#fff9e8;color:#765914;border:1px solid #ddc67b;border-radius:9px;padding:9px 12px;font-weight:700;font-size:clamp(14px,1.3vw,19px);margin:6px 0 10px}
+#ffMeeting .am-replay-contender{display:flex;gap:12px;align-items:center;border:1px solid #cbd5de;border-radius:12px;margin:9px 0;padding:10px;background:#f7f9fb}
+#ffMeeting .am-replay-contender.is-leading{border:2px solid #cba64e;background:#fff9e8}
+#ffMeeting .am-replay-contender .avatar{width:clamp(40px,6vw,86px)!important;height:clamp(40px,6vw,86px)!important;flex:none;margin:0}
+#ffMeeting .am-replay-identity{flex:1;min-width:0}
+#ffMeeting .am-replay-contender b{display:block;font-size:clamp(18px,2vw,29px);line-height:1.2}
+#ffMeeting .am-replay-contender small{display:block;color:#536477;font-size:clamp(13px,1.15vw,17px);margin-top:3px}
+#ffMeeting .am-replay-score{font-size:clamp(15px,1.5vw,22px);font-weight:700;text-align:right;white-space:nowrap}
+#ffMeeting .am-replay-message{margin:14px 0 0;padding:12px;border-radius:10px;background:#eef3f8;color:#243248;font-size:clamp(16px,1.6vw,22px);line-height:1.35}
+#ffMeeting .am-replay-source{font-size:clamp(12px,1.05vw,15px);line-height:1.35;color:#536477;margin-top:12px}
+#ffMeeting .am-replay-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#ffMeeting .am-replay-controls #amReplayPlay{background:#234b78;color:white;border-color:#234b78;font-weight:700}
+@media(max-width:850px){#ffMeeting .am-replay-grid{grid-template-columns:1fr}#ffMeeting .am-replay-svg{max-height:none}}
+
 </style>
 </head>
 
@@ -14780,10 +14809,113 @@ document.addEventListener("fullscreenchange",()=>{if(amJourneyPlayback)requestAn
 let amIndex=0, amPage=0, amThemes=[], amMoved=null, amMarker=null, amPreviousYear=2026;
 function amEsc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function ffMeetingStart(){if(document.body.classList.contains("ff-auth-locked")||!allSeasonData[2026]){alert("Vent til FF2026 er lastet.");return;} amPreviousYear=activeSeasonYear;if(activeSeasonYear!==2026)activateSeason(2026);stopThemeTrendAnimation();amThemes=currentThemeResults.slice();amJourneyData=amJourneyPrepare();amStage=0;amIndex=0;amPage=0;document.body.classList.add("ff-meeting");document.getElementById("ffMeeting").hidden=false;ffMeetingRender();}
-function ffMeetingRestore(){amJourneyLeave();if(amMoved&&amMarker){const top=amMoved.querySelector(".am-sim-top");if(top){for(const id of ["themeTrendPlayback","themeTrendSelectionInfo"])top.before(document.getElementById(id));amMoved.append(document.getElementById("themeTrendAnalysis"));top.remove();}stopThemeTrendAnimation();amMarker.replaceWith(amMoved);amMoved.classList.remove("am-sim");amMoved=null;amMarker=null;}}
+
+// v3.24 – show the complete final bars only AFTER the winner ceremony.
+function amCompleteFinalPage(c){
+  const ranks=amScores(amThemes.length),max=Math.max(.001,...ranks.map(r=>r.score))*1.12;
+  const fmt=v=>formatNumber(v*100,2)+" poeng";
+  const first=ranks[0],second=ranks[1];
+  const gap=second?fmt(second.score-first.score):"–";
+  c.innerHTML=`<div class="am-final-complete"><div class="am-final-head"><div><h2>🏆 Det endelige resultatet</h2><p>Alle ${amThemes.length} temaer – inkludert Nvidia. Laveste vektede avvik vinner.</p></div>
+    <div class="am-final-info"><div><small>${second?.rank===1?"Delt seier":"Seiersmargin"}</small><strong style="display:block;font-size:clamp(24px,3vw,42px)">${gap}</strong></div></div></div>
+    <div class="am-scroll"><div class="am-final-bars">${currentParticipants.map(person=>{
+      const r=ranks.find(x=>x.person===person),total=r.score;
+      return `<div class="am-final-col ${r.rank===1?"am-final-winner":""}"><strong>${fmt(total)}<small>${r.rank}. plass</small></strong><div class="am-bar-space"><div class="am-stack" style="height:${100*total/max}%">${amThemes.map((t,i)=>`<div class="am-segment" title="${amEsc(t.theme)}: ${fmt(t.personResults[person].weightedDistance)}" style="background:${amColors[i%amColors.length]};height:${total?100*t.personResults[person].weightedDistance/total:0}%"></div>`).join("")}</div></div>${avatarHtml(person,"avatar-sm")}<strong>${amEsc(person)}</strong></div>`;
+    }).join("")}</div></div>
+    <div class="am-final-legend">${amThemes.map((t,i)=>`<span><i style="background:${amColors[i%amColors.length]}"></i>${amEsc(t.theme)}</span>`).join("")}</div></div>`;
+}
+// S&P 500 replay: hand-read approximate intermediate points from the supplied
+// chart; opening, marked point and final FF2026 registration are precise.
+const amReplayPreviousClose=7331.44;
+const amReplaySamples=[
+  [570,7314.37,true],[580,7289],[585,7284],[600,7305],[615,7295],[625,7276],
+  [645,7265],[660,7262],[680,7251],[695,7241],[710,7242],[725,7245],
+  [740,7232],[750,7239],[770,7221.74,true],[780,7238],[800,7226],
+  [820,7243],[840,7234],[860,7242],[880,7240],[900,7253],
+  [920,7262],[930,7264],[950,7252],[960,7264],[990,null,true]
+];
+let amReplayState=null,amReplayTimer=null;
+function amReplayStop(){
+  if(amReplayTimer!==null)clearInterval(amReplayTimer);
+  amReplayTimer=null;
+  if(amReplayState)amReplayState.playing=false;
+}
+function amReplayLeave(){amReplayStop();amReplayState=null;}
+function amReplayScores(price){
+  const row={...currentLatestRow,"S&P500":price};
+  return amRank(calculateCompetition(currentCompetitionRows,currentParticipants,currentStartRow,row).leaderboard.map(r=>({...r})),"score");
+}
+function amReplayThreshold(points){
+  const finalists=amScores(amThemes.length).slice(0,2);
+  if(finalists.length<2)return null;
+  const names=finalists.map(r=>r.person);
+  const diff=v=>{const r=amReplayScores(v);return r.find(x=>x.person===names[0]).score-r.find(x=>x.person===names[1]).score;};
+  let lo=Math.min(...points.map(p=>p.price)),hi=Math.max(...points.map(p=>p.price)),a=diff(lo),b=diff(hi);
+  if(Math.abs(a)<1e-13)return lo;if(Math.abs(b)<1e-13)return hi;if(a*b>0)return null;
+  for(let i=0;i<55;i++){const m=(lo+hi)/2,d=diff(m);if(Math.abs(d)<1e-14)return m;if(d*a>0){lo=m;a=d;}else{hi=m;b=d;}}
+  return (lo+hi)/2;
+}
+function amReplayTime(minutes){return String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0");}
+function amReplayPrice(n,decimals=2){return n.toLocaleString("nb-NO",{minimumFractionDigits:decimals,maximumFractionDigits:decimals});}
+function amReplayDaily(n){const d=(n/amReplayPreviousClose-1)*100;return (d>0?"+":d<0?"−":"")+formatNumber(Math.abs(d),2)+" %";}
+function amReplayPage(c){
+  amReplayLeave();
+  const final=parseNumber(currentLatestRow?.["S&P500"]);
+  if(!Number.isFinite(final)){c.innerHTML="<h2>Drama på nyttårsaften</h2><p>Sluttverdien for S&P500 mangler.</p>";return;}
+  const points=amReplaySamples.map(([minute,price,exact])=>({minute,price:price===null?final:price,exact:!!exact}));
+  amReplayState={points,index:0,playing:false,threshold:amReplayThreshold(points)};
+  c.innerHTML=`<h2>⏱️ Drama på nyttårsaften</h2><p class="am-sub">31. desember 2026 · S&P 500 · New York-tid</p>
+    <div class="am-replay-grid"><section class="am-replay-chart">
+      <div class="am-replay-top"><h3>Siste handelsdag</h3><span id="amReplayTime" class="am-replay-time"></span></div>
+      <div id="amReplayMarket" class="am-replay-market"></div><div id="amReplayGraph"></div>
+      <div class="am-replay-controls"><button type="button" id="amReplayPlay" onclick="amReplayPlay()">▶ Spill av dagen</button><button type="button" onclick="amReplayReset()">↺ Start på nytt</button><button type="button" onclick="amReplayFinish()">Vis sluttresultat</button></div>
+    </section><aside class="am-replay-aside"><h3>Kampen om seieren</h3><div id="amReplayThreshold"></div><div id="amReplayLeaders"></div><div class="am-replay-message" id="amReplayMessage"></div></aside></div>
+    <p class="am-replay-source">Rekonstruksjon fra skjermbildet: åpningskurs 7 314,37 og markert kurs 12:50 på 7 221,74; sluttkurs fra FF2026 (avrundet i regnearket). Mellompunkter og skiftetidspunkter er omtrentlige. Alle øvrige temaer er holdt fast på årsresultatet. Deltakernes poeng omregnes ved hvert punkt.</p>`;
+  if(Number.isFinite(amReplayState.threshold))document.getElementById("amReplayThreshold").innerHTML=`<div class="am-replay-threshold">Vippepunkt: ${amReplayPrice(amReplayState.threshold)}<br><small>${amReplayDaily(amReplayState.threshold)} for dagen · lik score</small></div>`;
+  amReplayDraw();
+}
+function amReplayDraw(){
+  const st=amReplayState,host=document.getElementById("amReplayGraph");if(!st||!host)return;
+  const pts=st.points,i=st.index,p=pts[i],done=i===pts.length-1,rank=amReplayScores(p.price),leader=rank[0],runner=rank[1];
+  const W=800,H=310,L=65,R=22,T=18,B=35,lo=Math.floor(Math.min(...pts.map(p=>p.price),st.threshold??Infinity)/50)*50,hi=Math.ceil(Math.max(amReplayPreviousClose,...pts.map(p=>p.price))/50)*50;
+  const x=m=>L+(W-L-R)*(m-pts[0].minute)/(pts.at(-1).minute-pts[0].minute),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+  const yTicks=[];for(let v=lo;v<=hi;v+=50)yTicks.push(v);
+  const grids=yTicks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#d6dfe7"/><text x="${L-9}" y="${y(v)+5}" text-anchor="end" font-size="14" fill="#536477">${amReplayPrice(v,0)}</text>`).join("");
+  const ticks=[570,660,780,900,990].map(m=>`<text x="${x(m)}" y="${H-9}" text-anchor="${m===570?"start":m===990?"end":"middle"}" font-size="14" fill="#536477">${amReplayTime(m)}</text>`).join("");
+  const coords=pts.slice(0,i+1).map(p=>`${x(p.minute).toFixed(2)},${y(p.price).toFixed(2)}`).join(" ");
+  const threshold=Number.isFinite(st.threshold)?`<line x1="${L}" x2="${W-R}" y1="${y(st.threshold)}" y2="${y(st.threshold)}" stroke="#a87910" stroke-width="2" stroke-dasharray="8 5"/><text x="${W-R-5}" y="${y(st.threshold)-9}" text-anchor="end" fill="#8c6717" font-size="15" font-weight="700">Vippepunkt</text>`:"";
+  host.innerHTML=`<svg class="am-replay-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="S&P500 ved ${amReplayTime(p.minute)}: ${amReplayPrice(p.price)}">
+    ${grids}${ticks}${threshold}<polyline points="${coords}" fill="none" stroke="#bb3e36" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><line x1="${x(p.minute)}" x2="${x(p.minute)}" y1="${T}" y2="${H-B}" stroke="#7c8998" stroke-dasharray="4 5"/><circle cx="${x(p.minute)}" cy="${y(p.price)}" r="6" fill="#bb3e36" stroke="white" stroke-width="2"/></svg>`;
+  document.getElementById("amReplayTime").textContent=done?"Sluttverdi (FF2026)":(p.exact?"":"ca. ")+amReplayTime(p.minute)+" ET";
+  document.getElementById("amReplayMarket").innerHTML=`<strong>${p.exact?"":"ca. "}${amReplayPrice(p.price,p.exact?2:0)}</strong><span>${p.exact?"":"ca. "}${amReplayDaily(p.price)}</span>`;
+  document.getElementById("amReplayLeaders").innerHTML=rank.slice(0,2).map(r=>`<div class="am-replay-contender ${r.rank===1?"is-leading":""}">${avatarHtml(r.person,"avatar-lg")}<div class="am-replay-identity"><b>${amEsc(r.person)}</b><small>${r.rank===1?(done?"🏆 Årets vinner":"🥇 Leder"):`+${formatNumber((r.score-leader.score)*100,2)} poeng bak`}</small></div><div class="am-replay-score">${formatNumber(r.score*100,2)} p</div></div>`).join("");
+  const gm=runner?`${formatNumber((runner.score-leader.score)*100,2)} poeng`:"";
+  document.getElementById("amReplayMessage").innerHTML=done?`<strong>${amEsc(leader.person)} vinner FF2026!</strong><br>Marginen er bare ${gm}.`:
+    i===0?`<strong>${amEsc(leader.person)} leder ved åpning.</strong><br>Trykk Spill av dagen.`:
+    p.minute===770?`<strong>Spenning ved 12:50!</strong><br>${amEsc(leader.person)} leder med ${gm}. Trykk Fortsett for å se avslutningen.`:
+    `<strong>${amEsc(leader.person)} leder${leader.rank===runner?.rank?" sammen med "+amEsc(runner.person):""}.</strong><br>${p.exact?"":"Ca. "}${gm} til neste.`;
+  const btn=document.getElementById("amReplayPlay");
+  if(btn)btn.textContent=st.playing?"⏸ Pause":done?"▶ Spill av på nytt":i===0?"▶ Spill av dagen":"▶ Fortsett";
+}
+function amReplayTick(){
+  const st=amReplayState;if(!st?.playing)return;
+  st.index=Math.min(st.index+1,st.points.length-1);
+  if(st.points[st.index].minute===770||st.index===st.points.length-1)amReplayStop();
+  amReplayDraw();
+}
+function amReplayPlay(){
+  const st=amReplayState;if(!st)return;
+  if(st.playing){amReplayStop();amReplayDraw();return;}
+  if(st.index===st.points.length-1)st.index=0;
+  st.playing=true;amReplayTimer=setInterval(amReplayTick,480);amReplayDraw();
+}
+function amReplayReset(){if(!amReplayState)return;amReplayStop();amReplayState.index=0;amReplayDraw();}
+function amReplayFinish(){if(!amReplayState)return;amReplayStop();amReplayState.index=amReplayState.points.length-1;amReplayDraw();}
+
+function ffMeetingRestore(){amJourneyLeave();amReplayLeave();if(amMoved&&amMarker){const top=amMoved.querySelector(".am-sim-top");if(top){for(const id of ["themeTrendPlayback","themeTrendSelectionInfo"])top.before(document.getElementById(id));amMoved.append(document.getElementById("themeTrendAnalysis"));top.remove();}stopThemeTrendAnimation();amMarker.replaceWith(amMoved);amMoved.classList.remove("am-sim");amMoved=null;amMarker=null;}}
 function ffMeetingExit(){amStop();ffMeetingRestore();document.body.classList.remove("ff-meeting");document.getElementById("ffMeeting").hidden=true;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});activateSeason(amPreviousYear);window.scrollTo(0,0);}
 function ffMeetingFull(){const p=document.fullscreenElement?document.exitFullscreen():document.getElementById("ffMeeting").requestFullscreen?.();if(p)p.catch(()=>alert("Fullskjerm er ikke tilgjengelig her. Åpne gjerne GitHub-siden direkte."));}
-function amPageMap(){const n=amThemes.length,b=2*n+3;return [0,"history2024","history2025",...Array.from({length:n+1},(_,i)=>i+1),"historyEstimates",...Array.from({length:n+2},(_,i)=>n+2+i),b+2,b+3,...(amJourneyData?.order||[]).map((_,i)=>"journey:"+i),"journeyRace","investorExplain",b+1,b+4,b+5,b+6,b+7,"nextYear",b+8];}
+function amPageMap(){const n=amThemes.length,b=2*n+3;return [0,"history2024","history2025",...Array.from({length:n+1},(_,i)=>i+1),"historyEstimates",...Array.from({length:n+2},(_,i)=>n+2+i),b+2,b+3,"completeFinal","lastTradingDay",...(amJourneyData?.order||[]).map((_,i)=>"journey:"+i),"journeyRace","investorExplain",b+1,b+4,b+5,b+6,b+7,"nextYear",b+8];}
 function ffMeetingGo(delta){const pages=amPageMap(),old=pages[amPage],next=amPage+delta,n=amThemes.length;if(next<0||next>=pages.length)return;if(old===2*n+5&&delta>0&&amStage<n){amReveal();return;}if(old===2*n+5&&delta>0)amPlay();if(old===2*n+6)amFade();amPage=next;ffMeetingRender();}
 function amHistoricalPage(c,year){
   const season=allSeasonData[year];if(!season?.result){c.innerHTML=`<h2>Tilbakeblikk ${year}</h2><p>Historiske resultater er ikke tilgjengelige.</p>`;return;}
@@ -14804,7 +14936,7 @@ function amPrediction(t,p){return t.personResults[p]?.prediction;}
 function amThemeIcon(t){return ({"Oslo børs":"📈","Oljepris":"🛢️","Boligmarked Oslo":"🏠","S&P500":"🇺🇸","Storebrand":"🏦","Frontline":"🚢","Nvidia":"💻"})[t.theme]||"📊";}
 function amAxis(t){const a=currentParticipants.map(p=>({p,v:amPrediction(t,p)*100})).filter(x=>Number.isFinite(x.v)).sort((a,b)=>a.v-b.v);const lo=Math.min(0,...a.map(x=>x.v)),hi=Math.max(0,...a.map(x=>x.v)),pad=Math.max(1,(hi-lo)*.12),rawStep=(hi-lo+2*pad)/9,mag=10**Math.floor(Math.log10(rawStep)),step=([1,2,2.5,5,10].find(k=>k*mag>=rawStep)||10)*mag,min=Math.floor((lo-pad)/step)*step,max=Math.ceil((hi+pad)/step)*step;const pos=v=>100*(v-min)/(max-min),zero=pos(0),lanes=[];const sign=v=>v>0?'positive':v<0?'negative':'neutral';const fmt=v=>`${v>0?'+':''}${formatPercent(v/100)}`;let html=`<div class="am-scroll"><div class="am-axis am-colored-axis"><div class="am-zone am-zone-bear" style="width:${zero}%"></div><div class="am-zone am-zone-bull" style="left:${zero}%"></div><div class="am-zero" style="left:${zero}%"></div><div class="am-axis-line"></div><span class="am-zone-label negative" style="left:${zero/2}%">🐻 BEAR</span><span class="am-zone-label positive" style="left:${(100+zero)/2}%">🐂 BULL</span><span class="am-tick am-zero-tick" style="left:${zero}%">0 %</span>`;for(let i=0;i<=Math.round((max-min)/step);i++){let v=Number((min+i*step).toFixed(8));if(v===0)continue;html+=`<span class="am-tick ${sign(v)}" style="left:${pos(v)}%">${v>0?'+':''}${v.toLocaleString('nb-NO',{maximumFractionDigits:4})} %</span>`;}for(const [idx,x] of a.entries()){let lane=lanes.findIndex(last=>pos(x.v)-last>=15);if(lane<0)lane=lanes.length;lanes[lane]=pos(x.v);let bottom=58+lane*98;html+=`<div class="am-stem am-reveal ${sign(x.v)}" style="--reveal-delay:${idx*2}s;left:${pos(x.v)}%;height:${bottom-40}px"></div><div class="am-pin am-reveal ${sign(x.v)}" style="--reveal-delay:${idx*2}s;left:${pos(x.v)}%;bottom:${bottom}px">${avatarHtml(x.p,"avatar-lg")}<strong>${amEsc(x.p)}</strong><span class="am-value">${fmt(x.v)}</span></div>`;}return html.replace('class="am-axis am-colored-axis"',`class="am-axis am-colored-axis" style="height:${Math.max(370,140+lanes.length*98)}px"`)+`</div></div><p class="am-sub am-reveal" style="--reveal-delay:${Math.max(0,a.length-1)*2}s">${a.length?`Estimatene spenner fra ${fmt(a[0].v)} til ${fmt(a[a.length-1].v)} · spredning ${formatNumber(a[a.length-1].v-a[0].v)} prosentpoeng.<br>`:""}<strong class="positive">🐂 ${a.filter(x=>x.v>0).length} bull</strong> · <strong class="negative">🐻 ${a.filter(x=>x.v<0).length} bear</strong> · ${a.filter(x=>x.v===0).length} nøytrale</p>`;}
 function amMatrix(sign){return `<div class="am-scroll"><table class="am-table"><thead><tr><th>Tema</th>${currentParticipants.map(p=>`<th>${avatarHtml(p,"avatar-sm")}<br>${amEsc(p)}</th>`).join("")}</tr></thead><tbody>${amThemes.map(t=>`<tr><th>${amEsc(t.theme)}</th>${currentParticipants.map(p=>{const v=amPrediction(t,p),vals=currentParticipants.map(x=>amPrediction(t,x)).filter(Number.isFinite);let cls="",label=Number.isFinite(v)?formatPercent(v):"–";if(Number.isFinite(v)){if(sign){cls=v>0?"am-bull":v<0?"am-bear":"am-flat";label=v>0?"LONG":v<0?"SHORT":"NØYTRAL";}else if(Math.max(...vals)!==Math.min(...vals)){cls=v===Math.max(...vals)?"am-bull":v===Math.min(...vals)?"am-bear":"";}}return `<td class="${cls}">${label}</td>`;}).join("")}</tr>`).join("")}</tbody></table></div>`;}
-function ffMeetingRender(){ffMeetingRestore();const n=amThemes.length,c=document.getElementById("amContent"),pages=amPageMap(),last=pages.length-1;amIndex=pages[amPage];document.getElementById("amCount").textContent=`${amPage+1} / ${last+1}`;document.getElementById("amPrev").disabled=amPage===0;document.getElementById("amNext").disabled=amPage===last;document.getElementById("amNext").textContent="Neste →";window.scrollTo(0,0);document.getElementById("ffMeeting").scrollTop=0;if(amIndex==="history2024"||amIndex==="history2025"){amHistoricalPage(c,Number(amIndex.slice(-4)));return;}if(amIndex==="investorExplain"){amInvestorExplain(c);return;}if(amIndex==="historyEstimates"){amHistoryEstimates(c);return;}if(amIndex==="nextYear"){amNextYear(c);return;}if(amIndex==="journeyRace"){amJourneyRacePage(c);return;}if(typeof amIndex==="string"&&amIndex.startsWith("journey:")){amJourneyPage(c,Number(amIndex.slice(8)));return;}if(amIndex===0){c.innerHTML=`<div class="am-cover"><img src="assets/logo.jpg" alt="FF"><p>ÅRSMØTE · 2027</p><h1>Championship 2026</h1><p>${currentParticipants.length} deltakere · ${n} temaer · én vinner</p><svg viewBox="0 0 600 90" style="width:min(100%,600px)"><path d="M0 75 L75 62 120 70 180 38 230 52 300 18 360 40 410 25 470 50 530 12 600 5" fill="none" stroke="#e8c879" stroke-width="3"/></svg><p><button onclick="ffMeetingGo(1)">Start presentasjonen →</button></p></div>`;return;}if(amIndex<=n){const t=amThemes[amIndex-1];c.innerHTML=`<h2>${amThemeIcon(t)} ${amEsc(t.theme)}</h2><p class="am-sub">Forventningene til 2026 · ${amIndex} av ${n}</p>${amAxis(t)}`;return;}if(amIndex===n+1||amIndex===n+2){const sign=amIndex===n+2;c.innerHTML=`<h2>${sign?"Bull & Bear":"Alle estimater"}</h2><p class="am-sub">${sign?"Positivt = long · negativt = short · null = nøytral":"Grønt = høyeste estimat per tema · rødt = laveste estimat per tema"}</p>${amMatrix(sign)}`;return;}if(amIndex>=2*n+3){amFinalPage(c,amIndex-(2*n+3));return;}const t=amThemes[amIndex-n-3];c.innerHTML=`<h2>${amEsc(t.theme)}</h2><p class="am-sub">Temakåring · ${amIndex-n-2} av ${n}</p><div id="amSimHost"></div>`;const el=document.getElementById("themeTrendChart")?.closest(".theme-subsection");if(!el){c.append("Simuleringen er ikke tilgjengelig.");return;}amMarker=document.createComment("meeting simulation location");el.before(amMarker);amMoved=el;el.classList.add("am-sim");document.getElementById("amSimHost").append(el);const top=document.createElement("div");top.className="am-sim-top";const controls=document.createElement("div");controls.className="am-sim-controls";const playback=document.getElementById("themeTrendPlayback");playback.before(top);top.append(controls);controls.append(playback,document.getElementById("themeTrendSelectionInfo"));top.append(document.getElementById("themeTrendAnalysis"));stopThemeTrendAnimation();selectedTrendThemes=new Set([t.theme]);themeTrendPeriod="total";themeTrendSimulationMode=true;themeTrendVisiblePoints=0;document.getElementById("themeTrendDrama").checked=true;document.getElementById("themeTrendSpeed").value="slow";renderThemeTrendChart();}
+function ffMeetingRender(){ffMeetingRestore();const n=amThemes.length,c=document.getElementById("amContent"),pages=amPageMap(),last=pages.length-1;amIndex=pages[amPage];document.getElementById("amCount").textContent=`${amPage+1} / ${last+1}`;document.getElementById("amPrev").disabled=amPage===0;document.getElementById("amNext").disabled=amPage===last;document.getElementById("amNext").textContent="Neste →";window.scrollTo(0,0);document.getElementById("ffMeeting").scrollTop=0;if(amIndex==="history2024"||amIndex==="history2025"){amHistoricalPage(c,Number(amIndex.slice(-4)));return;}if(amIndex==="investorExplain"){amInvestorExplain(c);return;}if(amIndex==="historyEstimates"){amHistoryEstimates(c);return;}if(amIndex==="nextYear"){amNextYear(c);return;}if(amIndex==="completeFinal"){amCompleteFinalPage(c);return;}if(amIndex==="lastTradingDay"){amReplayPage(c);return;}if(amIndex==="journeyRace"){amJourneyRacePage(c);return;}if(typeof amIndex==="string"&&amIndex.startsWith("journey:")){amJourneyPage(c,Number(amIndex.slice(8)));return;}if(amIndex===0){c.innerHTML=`<div class="am-cover"><img src="assets/logo.jpg" alt="FF"><p>ÅRSMØTE · 2027</p><h1>Championship 2026</h1><p>${currentParticipants.length} deltakere · ${n} temaer · én vinner</p><svg viewBox="0 0 600 90" style="width:min(100%,600px)"><path d="M0 75 L75 62 120 70 180 38 230 52 300 18 360 40 410 25 470 50 530 12 600 5" fill="none" stroke="#e8c879" stroke-width="3"/></svg><p><button onclick="ffMeetingGo(1)">Start presentasjonen →</button></p></div>`;return;}if(amIndex<=n){const t=amThemes[amIndex-1];c.innerHTML=`<h2>${amThemeIcon(t)} ${amEsc(t.theme)}</h2><p class="am-sub">Forventningene til 2026 · ${amIndex} av ${n}</p>${amAxis(t)}`;return;}if(amIndex===n+1||amIndex===n+2){const sign=amIndex===n+2;c.innerHTML=`<h2>${sign?"Bull & Bear":"Alle estimater"}</h2><p class="am-sub">${sign?"Positivt = long · negativt = short · null = nøytral":"Grønt = høyeste estimat per tema · rødt = laveste estimat per tema"}</p>${amMatrix(sign)}`;return;}if(amIndex>=2*n+3){amFinalPage(c,amIndex-(2*n+3));return;}const t=amThemes[amIndex-n-3];c.innerHTML=`<h2>${amEsc(t.theme)}</h2><p class="am-sub">Temakåring · ${amIndex-n-2} av ${n}</p><div id="amSimHost"></div>`;const el=document.getElementById("themeTrendChart")?.closest(".theme-subsection");if(!el){c.append("Simuleringen er ikke tilgjengelig.");return;}amMarker=document.createComment("meeting simulation location");el.before(amMarker);amMoved=el;el.classList.add("am-sim");document.getElementById("amSimHost").append(el);const top=document.createElement("div");top.className="am-sim-top";const controls=document.createElement("div");controls.className="am-sim-controls";const playback=document.getElementById("themeTrendPlayback");playback.before(top);top.append(controls);controls.append(playback,document.getElementById("themeTrendSelectionInfo"));top.append(document.getElementById("themeTrendAnalysis"));stopThemeTrendAnimation();selectedTrendThemes=new Set([t.theme]);themeTrendPeriod="total";themeTrendSimulationMode=true;themeTrendVisiblePoints=0;document.getElementById("themeTrendDrama").checked=true;document.getElementById("themeTrendSpeed").value="slow";renderThemeTrendChart();}
 document.addEventListener("keydown",e=>{if(!document.body.classList.contains("ff-meeting")||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName))return;if(e.key==="ArrowRight")ffMeetingGo(1);if(e.key==="ArrowLeft")ffMeetingGo(-1);});
 
 initializeTheme();
